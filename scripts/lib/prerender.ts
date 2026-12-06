@@ -14,6 +14,8 @@ import {
   ALGO_TOPIC_MAP,
   ALGO_TOPICS,
   ALL_LESSONS,
+  CASE_GUIDE_MAP,
+  CASE_GUIDES,
   CHALLENGE_MAP,
   CONTENT_STATS,
   CS_CATEGORIES,
@@ -26,13 +28,19 @@ import {
   REVIEW_CONTENT,
   REVIEW_FRAMEWORK_MAP,
   REVIEW_FRAMEWORKS,
+  GUIDE_USES,
   type AlgoPattern,
+  type CaseFix,
+  type CaseGuide,
+  type CaseImprovement,
+  type Considerations,
   type CsLesson,
   type Difficulty,
   type ReviewChallenge,
   type ReviewPattern,
 } from '../../src/content';
 import { aboutText } from '../../src/content/about';
+import { CASE_FIT_LABEL, CONSIDERATION_GROUPS, considerationTargets, GUIDES_INTRO, splitCaseBody } from '../../src/content/case';
 import { COPYRIGHT, GITHUB_URL, PRIVACY_POLICY } from '../../src/content/legal';
 import { formatValue } from '../../src/lib/format';
 import { parseInline, parseMarkdown, plainText, tidyCode, type InlineSpan } from '../../src/lib/markdown';
@@ -332,7 +340,7 @@ ${CS_GROUPS.map((g) => {
       const content = CS_CONTENT[c.id];
       return `<a href="${href(`interview/${c.id}`)}">${esc(c.title)}</a> — ${esc(c.description)} (이론 ${content?.lessons?.length ?? 0} · 퀴즈 ${content?.quiz.length ?? 0} · 질문 ${content?.cards.length ?? 0})`;
     }),
-  )}`;
+  )}${g.id === 'case' && CASE_GUIDES.length ? `<p><a href="${href('interview/guides')}">개선 방향 모음</a> — 캐시 · 메시지 큐 · 읽기 복제본처럼 여러 사례에 반복되는 개선 방향 ${CASE_GUIDES.length}가지의 원리와 고려 사항</p>` : ''}`;
 }).join('\n')}`;
   return {
     path: 'interview',
@@ -373,7 +381,7 @@ function lessonPage(href: Href, l: CsLesson): StaticPage {
   const body = `
 <h1>${esc(l.title)}</h1>
 <p class="lead">${inline(l.summary)} <span class="tag">${isCaseCategory(l.categoryId) ? '실전 사례 · ' : ''}${esc(c.title)} · 레슨 ${i + 1}/${siblings.length} · ${DIFFICULTY[l.difficulty]} · ${l.minutes}분</span></p>
-${rich(l.body, 2)}
+${l.improvement ? `${rich(splitCaseBody(l.body)[0], 2)}\n${improvementHtml(href, l.improvement)}\n${rich(splitCaseBody(l.body)[1], 2)}` : rich(l.body, 2)}
 <h2>핵심 정리</h2>
 ${list(l.keyPoints.map(inline))}
 ${nav.length ? `<p class="pager">${nav.join('<br>')}</p>` : ''}`;
@@ -382,6 +390,81 @@ ${nav.length ? `<p class="pager">${nav.join('<br>')}</p>` : ''}`;
     title: `${l.title} — ${c.title} 이론`,
     description: plainText(l.summary).slice(0, 160),
     html: layout(href, [['interview', '면접 CS'], [`interview/${l.categoryId}`, c.title], [`interview/lesson/${l.id}`, l.title]], body),
+  };
+}
+
+/** 고려 사항 — 앱의 ConsiderationList 와 같은 순서 · 이름 */
+function considerationsHtml(c: Considerations, level: 3 | 4 = 4): string {
+  return CONSIDERATION_GROUPS.map(({ key, label }) => `<h${level}>${esc(label)}</h${level}>${list(c[key].map(inline))}`).join('');
+}
+
+/** 병목 → 개선 방향 → 원리 한 줄 */
+function fixHtml(href: Href, fix: CaseFix): string {
+  const guide = fix.guide ? CASE_GUIDE_MAP[fix.guide] : undefined;
+  return `<strong>[${CASE_FIT_LABEL[fix.fit]}] ${inline(fix.direction)}</strong><br>병목: ${inline(fix.bottleneck)}<br>${
+    fix.fit === 'ineffective' ? '효과가 없는 이유' : '원리'
+  }: ${inline(fix.principle)}${guide ? `<br>공통 가이드: <a href="${href(`interview/guide/${guide.id}`)}">${esc(guide.title)}</a>` : ''}`;
+}
+
+/** 실전 사례 레슨의 개선 방향과 원리 · 고려 사항 — 앱의 CaseImprovementView 와 같은 내용 */
+function improvementHtml(href: Href, imp: CaseImprovement): string {
+  const targets = considerationTargets(imp.fixes, CASE_GUIDE_MAP);
+  return [
+    '<h2>개선 방향과 원리</h2>',
+    `<p><strong>문제 상황</strong> — ${inline(imp.problem)}</p>`,
+    list(imp.fixes.map((f) => fixHtml(href, f))),
+    targets.length ? '<h2>고려 사항</h2>' : '',
+    ...targets.map(
+      ({ title, guide, considerations }) =>
+        `<h3>${inline(title)}</h3>${considerationsHtml(considerations)}${
+          guide ? `<p>공통 가이드: <a href="${href(`interview/guide/${guide.id}`)}">${esc(guide.title)}</a></p>` : ''
+        }`,
+    ),
+  ].join('\n');
+}
+
+function guidesPage(href: Href): StaticPage {
+  const body = `
+<h1>실전 사례 개선 방향 모음</h1>
+<p class="lead">${inline(GUIDES_INTRO)}</p>
+${list(CASE_GUIDES.map((g) => `<a href="${href(`interview/guide/${g.id}`)}">${esc(g.title)}</a> — ${inline(g.summary)} (사례 ${GUIDE_USES[g.id]?.length ?? 0}개)`))}`;
+  return {
+    path: 'interview/guides',
+    title: '실전 사례 개선 방향 모음 — 캐시 · 메시지 큐 · 읽기 복제본',
+    description: '여러 실전 사례에 반복되는 개선 방향마다 어떤 병목에 왜 효과가 있는지, 효과가 없는 경우와 쓸 때의 고려 사항을 정리했습니다.',
+    html: layout(href, [['interview', '면접 CS'], ['interview/guides', '개선 방향 모음']], body),
+  };
+}
+
+function guidePage(href: Href, g: CaseGuide): StaticPage {
+  const uses = GUIDE_USES[g.id] ?? [];
+  const body = `
+<h1>${esc(g.title)}</h1>
+<p class="lead">${inline(g.summary)} <span class="tag">실전 사례 · 개선 방향</span></p>
+<h2>왜 효과가 있나요?</h2>
+${rich(g.principle, 3)}
+<h2>효과가 없거나 오히려 나빠지는 경우</h2>
+${list(g.notFor.map(inline))}
+<h2>고려 사항</h2>
+${considerationsHtml(g.considerations, 3)}
+${
+  uses.length
+    ? `<h2>이 개선 방향을 다룬 사례 ${uses.length}개</h2>${list(
+        uses.map(
+          ({ lesson, fixes }) =>
+            `<a href="${href(`interview/lesson/${lesson.id}`)}">${esc(lesson.title)}</a> (${esc(CS_CATEGORY_MAP[lesson.categoryId]?.title ?? '')})${fixes
+              .map((f) => `<br>[${CASE_FIT_LABEL[f.fit]}] ${inline(f.direction)} — 병목: ${inline(f.bottleneck)}`)
+              .join('')}`,
+        ),
+      )}`
+    : ''
+}
+<p class="pager"><a href="${href('interview/guides')}">다른 개선 방향 보기</a></p>`;
+  return {
+    path: `interview/guide/${g.id}`,
+    title: `${g.title} — 실전 사례 개선 방향과 고려 사항`,
+    description: plainText(g.summary).slice(0, 160),
+    html: layout(href, [['interview', '면접 CS'], ['interview/guides', '개선 방향 모음'], [`interview/guide/${g.id}`, g.title]], body),
   };
 }
 
@@ -417,6 +500,7 @@ export function staticPages(prefix = '/'): StaticPage[] {
     ...Object.values(CHALLENGE_MAP).map((ch) => challengePage(href, ch)),
     ...CS_CATEGORIES.map((c) => categoryPage(href, c.id)),
     ...ALL_LESSONS.map((l) => lessonPage(href, l)),
+    ...(CASE_GUIDES.length ? [guidesPage(href), ...CASE_GUIDES.map((g) => guidePage(href, g))] : []),
     textPage(
       href,
       'about',

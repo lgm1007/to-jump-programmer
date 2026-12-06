@@ -25,7 +25,10 @@ import { REVIEW_FRAMEWORKS } from '../src/content/review/frameworks';
 import type {
   AlgoPattern,
   AlgoTopicContent,
+  CaseFix,
+  CaseGuide,
   CodeSnippet,
+  Considerations,
   CompareMode,
   CsCategoryContent,
   CsLesson,
@@ -393,8 +396,9 @@ function checkLessons(lessons: CsLesson[], quiz: QuizQuestion[], categoryId: str
 const CASE_SECTIONS = ['상황', '원인 분석', '선택지와 트레이드오프', '적용한 해결 방안', '결과와 검증', '면접에서 말하는 법'];
 
 /** 실전 사례 카테고리(group 'case') — 레슨 섹션 템플릿, 판단형 퀴즈는 오답 풀 형식, 질문 카드는 경험이 없을 때의 답변 포함 */
-function checkCaseContent(content: CsCategoryContent, where: string) {
+function checkCaseContent(content: CsCategoryContent, where: string, guides: Map<string, CaseGuide>, usedGuides: Set<string>) {
   for (const l of content.lessons ?? []) {
+    checkCaseImprovement(l, guides, usedGuides, `${where}/${l.id}`);
     const headings = typeof l.body === 'string' ? [...l.body.matchAll(/^###\s+(.+?)\s*$/gm)].map((m) => m[1]) : [];
     let at = -1;
     for (const name of CASE_SECTIONS) {
@@ -416,7 +420,89 @@ function checkCaseContent(content: CsCategoryContent, where: string) {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* 실전 사례 — 개선 방향 · 원리 · 고려 사항 (docs/CONTENT_GUIDE.md 3-2)     */
+/* ------------------------------------------------------------------ */
+
+const CASE_FITS = new Set(['applied', 'partial', 'ineffective']);
+const CONSIDERATION_KEYS: (keyof Considerations)[] = ['avoidWhen', 'sideEffects', 'failureModes', 'monitoring'];
+
+/** 인라인 문장 배열 — 개수 범위와 문장마다 인라인 문법 */
+function checkInlineList(list: unknown, w: string, field: string, min: number, max: number) {
+  if (!Array.isArray(list) || list.length < min || list.length > max) return err(w, `${field} 는 ${min}~${max}개`);
+  list.forEach((x, i) => nonEmpty(x, w, `${field}[${i}]`, 5) && checkInline(x, w, `${field}[${i}]`));
+}
+
+/** 고려 사항 — 쓰지 말아야 할 때 · 새로 생기는 문제 · 실패 모드와 대응 · 이상을 알아차리는 지표, 항목마다 1~5개 */
+function checkConsiderations(c: Considerations | undefined, w: string, field: string) {
+  if (!c || typeof c !== 'object') return err(w, `${field} 가 없습니다`);
+  for (const k of CONSIDERATION_KEYS) checkInlineList(c[k], w, `${field}.${k}`, 1, 5);
+}
+
+/** 공통 개선 방향 (cs/case-guides.ts) — id → 가이드. 파일이 없으면 빈 Map */
+async function loadCaseGuides(): Promise<Map<string, CaseGuide>> {
+  const where = 'cs/case-guides';
+  const guides = await importDefault<CaseGuide[]>(join(CONTENT, 'cs', 'case-guides.ts'));
+  const map = new Map<string, CaseGuide>();
+  if (!guides) {
+    warn(where, '파일 없음 — 실전 사례의 공통 개선 방향이 없습니다');
+    return map;
+  }
+  if (!Array.isArray(guides)) {
+    err(where, 'default export 는 CaseGuide[] 여야 합니다');
+    return map;
+  }
+  for (const g of guides) {
+    const w = `${where}/${g?.id}`;
+    if (typeof g.id !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(g.id)) err(w, "id 는 소문자 · 숫자 · '-' (예: 'cache', 'read-replica')");
+    else if (map.has(g.id)) err(w, 'id 가 중복됩니다');
+    else map.set(g.id, g);
+    nonEmpty(g.title, w, 'title', 2);
+    nonEmpty(g.summary, w, 'summary', 20) && checkInline(g.summary, w, 'summary');
+    checkRich(g.principle, w, 'principle', 60);
+    if (typeof g.principle === 'string' && /^###\s/m.test(g.principle)) err(w, "principle 에는 '###' 소제목을 쓰지 않습니다 (화면이 소제목을 붙임)");
+    checkInlineList(g.notFor, w, 'notFor', 1, 5);
+    checkConsiderations(g.considerations, w, 'considerations');
+  }
+  console.log(`  cs/case-guides: 공통 개선 방향 ${map.size}`);
+  return map;
+}
+
+/**
+ * 실전 사례 레슨의 개선 방향 — 문제 상황 + 병목 → 방향 → 원리 2~6개(적용 1개 이상, 일부 효과 · 효과 없음 후보 1개 이상).
+ * 적용 · 일부 효과인 방향은 공통 가이드(guide)나 이 사례만의 고려 사항(considerations)이 있어야 한다.
+ */
+function checkCaseImprovement(l: CsLesson, guides: Map<string, CaseGuide>, usedGuides: Set<string>, w: string) {
+  const imp = l.improvement;
+  if (!imp) return err(w, '사례 레슨에 improvement(문제 상황 · 병목 → 개선 방향 → 원리)가 없습니다');
+  nonEmpty(imp.problem, w, 'improvement.problem', 10) && checkInline(imp.problem, w, 'improvement.problem');
+  if (!Array.isArray(imp.fixes) || imp.fixes.length < 2 || imp.fixes.length > 6) return err(w, 'improvement.fixes 는 2~6개');
+  imp.fixes.forEach((f: CaseFix, i) => {
+    const fw = `improvement.fixes[${i}]`;
+    nonEmpty(f.bottleneck, w, `${fw}.bottleneck`, 5) && checkInline(f.bottleneck, w, `${fw}.bottleneck`);
+    nonEmpty(f.direction, w, `${fw}.direction`, 3) && checkInline(f.direction, w, `${fw}.direction`);
+    nonEmpty(f.principle, w, `${fw}.principle`, 15) && checkInline(f.principle, w, `${fw}.principle`);
+    if (!CASE_FITS.has(f.fit)) err(w, `${fw}.fit 은 applied | partial | ineffective`);
+    if (f.guide !== undefined) {
+      if (!guides.has(f.guide)) err(w, `${fw}.guide '${f.guide}' 가 cs/case-guides.ts 에 없습니다`);
+      else usedGuides.add(f.guide);
+    }
+    if (f.considerations !== undefined) {
+      if (f.fit === 'ineffective') warn(w, `${fw}: 효과 없음인 방향에는 고려 사항을 두지 않습니다 (화면에 보이지 않음)`);
+      checkConsiderations(f.considerations, w, `${fw}.considerations`);
+    } else if (f.fit !== 'ineffective' && !f.guide) {
+      err(w, `${fw}: 적용 · 일부 효과인 방향은 공통 가이드(guide) 또는 이 사례의 고려 사항(considerations)이 있어야 합니다`);
+    }
+  });
+  if (!imp.fixes.some((f) => f.fit === 'applied')) err(w, "improvement.fixes 에 적용한 방향(fit: 'applied')이 없습니다");
+  if (!imp.fixes.some((f) => f.fit !== 'applied')) {
+    err(w, "improvement.fixes 가 모두 적용한 방향입니다 — 효과가 없거나 일부만 듣는 후보(fit: 'ineffective' | 'partial')를 1개 이상 짚어 주세요");
+  }
+}
+
 async function validateCs() {
+  const guides = await loadCaseGuides();
+  const usedGuides = new Set<string>();
   for (const cat of CS_CATEGORIES.filter((c) => !ONLY || ONLY.includes(c.id))) {
     const file = join(CONTENT, 'cs', `${cat.id}.ts`);
     const where = `cs/${cat.id}`;
@@ -435,8 +521,15 @@ async function validateCs() {
     const lessons = content.lessons ?? [];
     if (!Array.isArray(lessons)) err(where, 'lessons 는 배열이어야 합니다');
     else checkLessons(lessons, content.quiz, cat.id, where);
-    if (cat.group === 'case') checkCaseContent(content, where);
+    if (cat.group === 'case') checkCaseContent(content, where, guides, usedGuides);
+    else if (Array.isArray(lessons)) {
+      for (const l of lessons) if (l.improvement) err(`${where}/${l.id}`, 'improvement 는 실전 사례(case-*) 레슨에만 둡니다');
+    }
     console.log(`  cs/${cat.id}: 이론 ${lessons.length} · 퀴즈 ${content.quiz.length} · 카드 ${content.cards.length}`);
+  }
+  // 어느 사례도 가리키지 않는 공통 가이드 (--only 로 일부만 볼 때는 판단할 수 없음)
+  if (!ONLY) {
+    for (const id of guides.keys()) if (!usedGuides.has(id)) warn(`cs/case-guides/${id}`, '이 개선 방향을 가리키는 사례 레슨이 없습니다');
   }
 }
 

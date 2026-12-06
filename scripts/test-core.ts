@@ -6,17 +6,22 @@ import assert from 'node:assert/strict';
 
 import {
   ALL_LESSONS,
+  CASE_GUIDE_MAP,
+  CASE_GUIDES,
   CHALLENGE_MAP,
   CS_CATEGORIES,
   CS_CATEGORY_MAP,
   CS_CONTENT,
   FRAMEWORK_LANGUAGE_CATEGORIES,
+  GUIDE_USES,
+  isCaseCategory,
   LESSON_QUESTION_IDS,
   QUESTION_MAP,
   QUESTION_SOURCE,
   REVIEW_CONTENT,
 } from '../src/content';
-import type { Difficulty, McqChoicesQuestion, McqPoolQuestion, OxQuestion } from '../src/content/types';
+import { considerationTargets, splitCaseBody } from '../src/content/case';
+import type { CaseFix, CaseGuide, Considerations, Difficulty, McqChoicesQuestion, McqPoolQuestion, OxQuestion } from '../src/content/types';
 import { backupFileName, createBackup, describeBackup, parseBackup } from '../src/features/progress/backup';
 import { arrangeMcq, correctChoiceText, presentMcq, shuffledOrder } from '../src/features/progress/choices';
 import { resolveQuestionVariant } from '../src/features/progress/code-variant';
@@ -783,6 +788,46 @@ test('코드 리뷰 챌린지 보기 섞기: 순열이고, 원래 인덱스로 �
   assert.notDeepEqual(shuffledOrder(6, 'spring-c01', 0), [0, 1, 2, 3, 4, 5]);
 });
 
+console.log('case improvements (#49)');
+test('사례 본문은 면접에서 말하는 법 앞뒤로 나뉘고, 소제목이 없으면 전체가 앞쪽', () => {
+  const body = '### 상황\n가\n\n### 결과와 검증\n나\n\n### 면접에서 말하는 법\n다';
+  const [before, after] = splitCaseBody(body);
+  assert.equal(before, '### 상황\n가\n\n### 결과와 검증\n나');
+  assert.equal(after, '### 면접에서 말하는 법\n다');
+  assert.deepEqual(splitCaseBody('### 상황\n가'), ['### 상황\n가', '']);
+});
+test('고려 사항: 효과 없음은 빼고, 사례 고유 고려 사항이 우선, 같은 공통 가이드는 한 번만', () => {
+  const c = (tag: string): Considerations => ({ avoidWhen: [tag], sideEffects: [tag], failureModes: [tag], monitoring: [tag] });
+  const guide: CaseGuide = { id: 'g', title: '가이드', summary: 's', principle: 'p', notFor: ['n'], considerations: c('guide') };
+  const fix = (direction: string, extra: Partial<CaseFix>): CaseFix => ({ bottleneck: 'b', direction, principle: 'p', fit: 'applied', ...extra });
+  const targets = considerationTargets(
+    [
+      fix('공통 1', { guide: 'g' }),
+      fix('공통 2', { guide: 'g', fit: 'partial' }),
+      fix('고유', { considerations: c('own'), guide: 'g' }),
+      fix('효과 없음', { fit: 'ineffective', guide: 'g' }),
+    ],
+    { g: guide },
+  );
+  assert.deepEqual(
+    targets.map((t) => [t.title, t.fromGuide, t.considerations.avoidWhen[0], t.guide?.id]),
+    [
+      ['가이드', true, 'guide', 'g'],
+      ['고유', false, 'own', 'g'],
+    ],
+  );
+});
+test('실전 사례 레슨은 모두 개선 방향이 있고, 가리키는 공통 가이드가 있으며, 가이드 사용처는 레슨별로 묶인다', () => {
+  for (const l of ALL_LESSONS) {
+    assert.equal(!!l.improvement, isCaseCategory(l.categoryId), l.id);
+    for (const f of l.improvement?.fixes ?? []) if (f.guide) assert.ok(CASE_GUIDE_MAP[f.guide], `${l.id} → ${f.guide}`);
+  }
+  for (const g of CASE_GUIDES) {
+    const lessons = (GUIDE_USES[g.id] ?? []).map((u) => u.lesson.id);
+    assert.equal(new Set(lessons).size, lessons.length, g.id);
+  }
+});
+
 console.log('web pages');
 test('웹 정적 페이지: 콘텐츠 화면마다 제목 · 설명 · 본문 HTML, 앱 기능 화면은 noindex', () => {
   const pages = staticPages('/');
@@ -797,6 +842,7 @@ test('웹 정적 페이지: 콘텐츠 화면마다 제목 · 설명 · 본문 HT
     'privacy',
     ...ALL_LESSONS.map((l) => `interview/lesson/${l.id}`),
     ...CS_CATEGORIES.map((c) => `interview/${c.id}`),
+    ...(CASE_GUIDES.length ? ['interview/guides', ...CASE_GUIDES.map((g) => `interview/guide/${g.id}`)] : []),
   ];
   for (const p of expected) assert.ok(paths.includes(p), p);
   for (const page of pages.filter((p) => !p.noindex)) {
@@ -805,6 +851,13 @@ test('웹 정적 페이지: 콘텐츠 화면마다 제목 · 설명 · 본문 HT
     assert.ok(/<h1>/.test(page.html) && text.length >= 200, `${page.path}: 본문이 짧음 (${text.length}자)`);
     assert.ok(!/<script/i.test(page.html), `${page.path}: 본문에 script 태그`);
     assert.ok(!/href="\/[^"]*[^/"]"/.test(page.html.replace(/href="\/"/g, '')), `${page.path}: 사이트 안 링크는 / 로 끝나야 함`);
+  }
+  // 실전 사례 레슨은 개선 방향 정리를 '면접에서 말하는 법' 앞에 싣는다
+  for (const l of ALL_LESSONS.filter((x) => x.improvement)) {
+    const html = pages.find((p) => p.path === `interview/lesson/${l.id}`)!.html;
+    const at = html.indexOf('<h2>개선 방향과 원리</h2>');
+    assert.ok(at > 0, l.id);
+    if (/^###\s+면접에서 말하는 법/m.test(l.body)) assert.ok(at < html.indexOf('<h2>면접에서 말하는 법</h2>'), l.id);
   }
   // 앱 기능 화면은 본문 없이 noindex
   for (const p of ['onboarding', 'quiz', 'cards', 'settings']) {

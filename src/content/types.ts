@@ -210,6 +210,65 @@ export interface CsLesson {
   body: RichText;
   /** 핵심 정리 (인라인 RichText, 3~5개) */
   keyPoints: string[];
+  /** 실전 사례(group 'case') 레슨의 개선 방향 정리 — 사례 레슨에는 필수, 다른 레슨에는 두지 않는다 */
+  improvement?: CaseImprovement;
+}
+
+/* ------------------------------------------------------------------ */
+/* 실전 사례 — 개선 방향 · 원리 · 고려 사항 (docs/CONTENT_GUIDE.md 3-2)     */
+/* ------------------------------------------------------------------ */
+
+/** 이 사례에서 그 개선 방향의 판단 — 적용함 · 일부만 효과(보조 · 조건부) · 이 병목에는 효과 없음 */
+export type CaseFixFit = 'applied' | 'partial' | 'ineffective';
+
+/** 개선 방향을 쓸 때 놓치기 쉬운 고려 사항 — 항목마다 인라인 문장 1~5개 */
+export interface Considerations {
+  /** 쓰지 말아야 할 때 · 적용 조건 */
+  avoidWhen: string[];
+  /** 쓰면 새로 생기는 문제(부작용) */
+  sideEffects: string[];
+  /** 실패 모드와 대응 — "증상 → 대응" 형태 */
+  failureModes: string[];
+  /** 무엇을 보고 이상을 알아차리는가 */
+  monitoring: string[];
+}
+
+/** 병목 → 개선 방향 → 원리 한 줄 */
+export interface CaseFix {
+  /** 이 방향이 겨냥한 병목 (인라인) */
+  bottleneck: string;
+  /** 개선 방향 (인라인, 짧게) */
+  direction: string;
+  fit: CaseFixFit;
+  /** 원리 — 왜 이 병목에 듣는가(효과 없음이면 왜 안 듣는가), 1~2문장 인라인 */
+  principle: string;
+  /** 같은 개선 방향을 정리한 공통 가이드 id (CaseGuide.id) — 고려 사항은 가이드에 한 번만 쓴다 */
+  guide?: string;
+  /** 공통 가이드가 없는 방향의 이 사례만의 고려 사항 (적용 · 일부 효과인데 guide 가 없으면 필수) */
+  considerations?: Considerations;
+}
+
+/** 실전 사례 레슨의 개선 방향 정리 — 레슨 화면 · 웹 페이지에서 '면접에서 말하는 법' 앞에 보여 준다 */
+export interface CaseImprovement {
+  /** 문제 상황 한 줄 (인라인) */
+  problem: string;
+  /** 적용한 방향 1개 이상 + 효과가 없거나 일부만 듣는 후보 1개 이상 */
+  fixes: CaseFix[];
+}
+
+/** 여러 사례에 반복되는 개선 방향(캐시 · 메시지 큐 · 읽기 복제본 …)을 한곳에 정리한 공통 가이드 — cs/case-guides.ts */
+export interface CaseGuide {
+  /** 전역 유일 id (화면 경로 /interview/guide/<id>). 예: 'cache' */
+  id: string;
+  /** 예: '캐시 도입' */
+  title: string;
+  /** 어떤 병목에 쓰는지 한두 문장 (인라인) */
+  summary: string;
+  /** 어떤 병목에 왜 듣는가 — 원리 (RichText, ### 없이 문단 · 목록) */
+  principle: RichText;
+  /** 효과가 없거나 오히려 나빠지는 병목 · 상황 (인라인, 1~5개) */
+  notFor: string[];
+  considerations: Considerations;
 }
 
 /* ------------------------------------------------------------------ */

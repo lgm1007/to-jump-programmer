@@ -10,7 +10,7 @@ import { Screen } from '@/components/ui/screen';
 import { SegmentedControl } from '@/components/ui/segmented';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
-import { ALL_LESSONS, CS_CATEGORY_MAP, CS_GROUPS, DEV_TRACK_LABEL, type CsCategory } from '@/content';
+import { ALL_LESSONS, CASE_GUIDES, CS_CATEGORY_MAP, CS_GROUPS, DEV_TRACK_LABEL, type CsCategory } from '@/content';
 import { AdSlot } from '@/features/ads';
 import { partitionCategoriesForCourse } from '@/features/progress/course';
 import { categoryLessons, lessonStatus } from '@/features/progress/lessons';
@@ -34,6 +34,8 @@ export default function InterviewTab() {
   )[0];
   // 내 코스 · 고른 언어 · 프레임워크 카테고리를 먼저, 나머지는 아래에 접어 둔다 (오늘의 퀴즈와 같은 범위)
   const { mine, others } = partitionCategoriesForCourse(profile);
+  // 개선 방향 모음 카드는 실전 사례 그룹이 처음 보이는 목록에 한 번만
+  const guidesInMine = mine.some((cat) => cat.group === 'case');
 
   return (
     <Screen edges={['top']}>
@@ -98,7 +100,7 @@ export default function InterviewTab() {
         </View>
       )}
 
-      <CategoryGroups categories={mine} mode={mode} />
+      <CategoryGroups categories={mine} mode={mode} withGuides={guidesInMine} />
 
       {others.length > 0 && (
         <Button
@@ -113,7 +115,7 @@ export default function InterviewTab() {
           <Text variant="caption" color="textTertiary">
             고르지 않은 언어 · 프레임워크와 다른 코스의 카테고리예요. 오늘의 학습에는 나오지 않지만 직접 공부할 수 있어요.
           </Text>
-          <CategoryGroups categories={others} mode={mode} />
+          <CategoryGroups categories={others} mode={mode} withGuides={!guidesInMine} />
         </>
       )}
       <AdSlot />
@@ -123,8 +125,11 @@ export default function InterviewTab() {
 
 type Mode = 'lessons' | 'practice';
 
-/** 카테고리를 그룹(CS 기초 · 언어 · 프레임워크 …)별로 묶어 보여준다. 이론 보기는 레슨 진행률, 퀴즈 · 카드 보기는 풀이 진행률 */
-function CategoryGroups({ categories, mode }: { categories: CsCategory[]; mode: Mode }) {
+/**
+ * 카테고리를 그룹(CS 기초 · 언어 · 프레임워크 …)별로 묶어 보여준다. 이론 보기는 레슨 진행률, 퀴즈 · 카드 보기는 풀이 진행률.
+ * withGuides 면 실전 사례 그룹 아래에 개선 방향 모음 카드를 둔다.
+ */
+function CategoryGroups({ categories, mode, withGuides }: { categories: CsCategory[]; mode: Mode; withGuides?: boolean }) {
   const c = useColors();
   const quiz = useProgress((s) => s.quiz);
   const cards = useProgress((s) => s.cards);
@@ -173,6 +178,18 @@ function CategoryGroups({ categories, mode }: { categories: CsCategory[]; mode: 
             );
           })}
         </View>
+        {withGuides && g.id === 'case' && CASE_GUIDES.length > 0 && (
+          <Card href="/interview/guides" style={styles.guides}>
+            <IconBadge name="compass-outline" color={c.cs} background={c.csSoft} size={38} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="bodyStrong">개선 방향 모음</Text>
+              <Text variant="small" color="textTertiary">
+                캐시 · 큐 · 복제본 등 {CASE_GUIDES.length}가지 — 어떤 병목에 왜 듣고, 무엇을 조심하나
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={c.textTertiary} />
+          </Card>
+        )}
       </View>
     );
   });
@@ -195,4 +212,5 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   cell: { flexBasis: '47%', flexGrow: 1, maxWidth: '49%', gap: 8 },
   cellTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  guides: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
 });

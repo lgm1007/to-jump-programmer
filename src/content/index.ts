@@ -35,6 +35,7 @@ import caseFePerformance from './data/cs/case-fe-performance';
 import caseFeModernize from './data/cs/case-fe-modernize';
 import caseCollaboration from './data/cs/case-collaboration';
 import caseFePlatform from './data/cs/case-fe-platform';
+import caseGuides from './data/cs/case-guides';
 import database from './data/cs/database';
 import datastructure from './data/cs/datastructure';
 import frontendPractice from './data/cs/frontend-practice';
@@ -66,6 +67,8 @@ import { REVIEW_FRAMEWORK_MAP } from './review/frameworks';
 import type {
   AlgoPattern,
   AlgoTopicContent,
+  CaseFix,
+  CaseGuide,
   CodeLanguage,
   CsCategoryContent,
   CsLesson,
@@ -261,6 +264,20 @@ for (const fw of Object.values(REVIEW_CONTENT)) {
 /** CS 이론 레슨 — 카테고리 순 → 카테고리 안의 순서 */
 export const ALL_LESSONS: CsLesson[] = CS_CATEGORIES.flatMap((cat) => CS_CONTENT[cat.id]?.lessons ?? []);
 export const LESSON_MAP: Record<string, CsLesson> = Object.fromEntries(ALL_LESSONS.map((l) => [l.id, l]));
+/** 실전 사례 공통 개선 방향 (캐시 · 메시지 큐 · 읽기 복제본 …) — 사례 레슨의 improvement.fixes[].guide 가 가리킨다 */
+export const CASE_GUIDES: CaseGuide[] = caseGuides;
+export const CASE_GUIDE_MAP: Record<string, CaseGuide> = Object.fromEntries(CASE_GUIDES.map((g) => [g.id, g]));
+/** 공통 개선 방향 id → 그 방향을 다룬 사례 레슨과 그 레슨에서 이 가이드를 가리킨 개선 방향 (레슨 순서) */
+export const GUIDE_USES: Record<string, { lesson: CsLesson; fixes: CaseFix[] }[]> = {};
+for (const lesson of ALL_LESSONS) {
+  for (const fix of lesson.improvement?.fixes ?? []) {
+    if (!fix.guide || !CASE_GUIDE_MAP[fix.guide]) continue;
+    const uses = (GUIDE_USES[fix.guide] ??= []);
+    const last = uses[uses.length - 1];
+    if (last?.lesson === lesson) last.fixes.push(fix);
+    else uses.push({ lesson, fixes: [fix] });
+  }
+}
 /** 레슨 id → 연결된 확인 퀴즈 id (QuizQuestion.lessonId) */
 export const LESSON_QUESTION_IDS: Record<string, string[]> = {};
 for (const q of Object.values(QUESTION_MAP)) {
