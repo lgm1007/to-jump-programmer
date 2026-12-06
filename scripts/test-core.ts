@@ -58,6 +58,20 @@ import { diffLines, diffStats } from '../src/lib/diff';
 import { highlightLines } from '../src/lib/highlight';
 import { resultsMatch } from './lib/harness/compare';
 import { parseHarnessOutput } from './lib/harness/protocol';
+import {
+  describeDiagram,
+  parseDiagram,
+  sequenceSpan,
+  sequenceTextBand,
+  timelineTicks,
+  treeLinks,
+  treeRow,
+  validateDiagram,
+  type Diagram,
+  type SequenceDiagram,
+  type TimelineDiagram,
+  type TreeDiagram,
+} from '../src/lib/diagram';
 import { parseInline, parseMarkdown } from '../src/lib/markdown';
 import { staticPages } from './lib/prerender';
 
@@ -828,6 +842,57 @@ test('실전 사례 레슨은 모두 개선 방향이 있고, 가리키는 공�
   }
 });
 
+console.log('diagrams (#48)');
+test('다이어그램: ```diagram 블록은 diagram 블록으로 읽고, 읽지 못하면 원문 + 오류', () => {
+  const ok = parseMarkdown('앞 문단\n\n```diagram\n{"type":"flow","caption":"요청이 캐시를 먼저 봅니다","steps":[{"label":"요청"},{"label":"캐시"}]}\n```');
+  assert.equal(ok[1].type, 'diagram');
+  assert.ok(ok[1].type === 'diagram' && ok[1].diagram?.type === 'flow');
+  const bad = parseMarkdown('```diagram\n{"type":"pie"}\n```');
+  assert.ok(bad[0].type === 'diagram' && !bad[0].diagram && /type/.test(bad[0].error ?? ''));
+  assert.equal(parseDiagram('{ 깨진 JSON').ok, false);
+});
+test('다이어그램 검증: 없는 참여자 · 칸 수 불일치 · 범위 밖 막대 · 큰 트리는 오류, 긴 글은 경고', () => {
+  const errs = (d: unknown) => validateDiagram(d as Diagram).filter((p) => p.level === 'error').map((p) => p.message);
+  const cap = '그림이 보여 주는 핵심 설명입니다';
+  assert.ok(errs({ type: 'sequence', caption: cap, actors: ['A', 'B'], messages: [{ from: 'A', to: 'C', label: '요청' }] }).some((m) => /actors/.test(m)));
+  assert.ok(errs({ type: 'layers', caption: cap, columns: ['1', '2', '3'], rows: [{ items: [{ label: '힙', span: 2 }] }] }).some((m) => /columns/.test(m)));
+  assert.ok(errs({ type: 'timeline', caption: cap, start: 0, end: 10, lanes: [{ label: 'CPU', bars: [{ start: 8, end: 12 }] }] }).length > 0);
+  const leaves = Array.from({ length: 9 }, (_, i) => ({ label: `잎${i}` }));
+  assert.ok(errs({ type: 'tree', caption: cap, root: { label: '뿌리', children: [{ label: 'a', children: leaves.slice(0, 4) }, { label: 'b', children: leaves.slice(4) }] } }).some((m) => /잎/.test(m)));
+  assert.ok(errs({ type: 'flow', caption: '짧음', steps: [{ label: 'a' }, { label: 'b' }] }).some((m) => /caption/.test(m)));
+  const warns = validateDiagram({ type: 'flow', caption: cap, steps: [{ label: '아주 긴 상자 이름이라서 휴대폰 화면에서는 여러 줄로 접혀 보이는 상자' }, { label: 'b' }] });
+  assert.ok(warns.some((p) => p.level === 'warn') && !warns.some((p) => p.level === 'error'));
+  assert.deepEqual(errs({ type: 'flow', caption: cap, steps: [{ label: '요청' }, { arrow: '미스', items: [{ label: 'DB' }, { label: '캐시 저장' }] }] }), []);
+});
+test('다이어그램 배치: 트리 층 칸 · 연결선, 타임라인 눈금, 순서도 구간', () => {
+  const heap: TreeDiagram = {
+    type: 'tree',
+    caption: '최소 힙',
+    root: { label: '1', children: [{ label: '3', children: [{ label: '7' }, { label: '4' }] }, { label: '2' }] },
+  };
+  assert.deepEqual(treeRow(heap.root, 1).map((c) => [c.node?.label ?? null, c.flex]), [['3', 2], ['2', 1]]);
+  assert.deepEqual(treeRow(heap.root, 2).map((c) => [c.node?.label ?? null, c.flex]), [['7', 1], ['4', 1], [null, 1]]);
+  const [link] = treeLinks(heap.root, 0);
+  assert.equal(link.parent, 0.5);
+  assert.deepEqual(link.children.map((x) => Number(x.toFixed(4))), [0.3333, 0.8333]);
+  const t = (start: number, end: number) => timelineTicks({ type: 'timeline', caption: '', start, end, lanes: [] } as TimelineDiagram);
+  assert.deepEqual(t(0, 10), [0, 2, 4, 6, 8, 10]);
+  assert.deepEqual(t(0, 300), [0, 50, 100, 150, 200, 250, 300]);
+  const seq: SequenceDiagram = { type: 'sequence', caption: '', actors: ['A', 'B', 'C'], messages: [] };
+  assert.deepEqual(sequenceSpan(seq, { from: 'C', to: 'A' }), { left: 1 / 6, right: 5 / 6, toRight: false, self: false });
+  assert.equal(sequenceSpan(seq, { from: 'B', to: 'B' }).self, true);
+  // 이웃한 참여자 사이 짧은 화살표의 글은 화살표 가운데를 중심으로 넓힌다(화면 밖으로는 나가지 않음)
+  const band = (l: number, r: number) => {
+    const b = sequenceTextBand({ left: l, right: r });
+    return { left: Number(b.left.toFixed(4)), right: Number(b.right.toFixed(4)) };
+  };
+  assert.deepEqual(band(0.125, 0.375), { left: 0, right: 0.5 });
+  assert.deepEqual(band(0.375, 0.625), { left: 0.05, right: 0.95 });
+  assert.deepEqual(band(0.125, 0.875), { left: 0.05, right: 0.95 });
+  assert.deepEqual(band(0.02, 0.98), { left: 0.02, right: 0.98 });
+  assert.match(describeDiagram(heap), /그림: .*1 \(3 \(7, 4\), 2\)/);
+});
+
 console.log('web pages');
 test('웹 정적 페이지: 콘텐츠 화면마다 제목 · 설명 · 본문 HTML, 앱 기능 화면은 noindex', () => {
   const pages = staticPages('/');
@@ -851,6 +916,12 @@ test('웹 정적 페이지: 콘텐츠 화면마다 제목 · 설명 · 본문 HT
     assert.ok(/<h1>/.test(page.html) && text.length >= 200, `${page.path}: 본문이 짧음 (${text.length}자)`);
     assert.ok(!/<script/i.test(page.html), `${page.path}: 본문에 script 태그`);
     assert.ok(!/href="\/[^"]*[^/"]"/.test(page.html.replace(/href="\/"/g, '')), `${page.path}: 사이트 안 링크는 / 로 끝나야 함`);
+  }
+  // 다이어그램은 정적 페이지에 목록 · 표와 설명으로 담긴다
+  for (const l of ALL_LESSONS.filter((x) => x.body.includes('```diagram'))) {
+    const html = pages.find((p) => p.path === `interview/lesson/${l.id}`)!.html;
+    assert.ok(/<figure class="diagram">[\s\S]*?<p class="caption">/.test(html), `${l.id}: 다이어그램`);
+    assert.ok(!html.includes('```diagram') && !/"type":/.test(html), `${l.id}: 다이어그램 원문이 보임`);
   }
   // 실전 사례 레슨은 개선 방향 정리를 '면접에서 말하는 법' 앞에 싣는다
   for (const l of ALL_LESSONS.filter((x) => x.improvement)) {

@@ -43,6 +43,7 @@ import { aboutText } from '../../src/content/about';
 import { CASE_FIT_LABEL, CONSIDERATION_GROUPS, considerationTargets, GUIDES_INTRO, splitCaseBody } from '../../src/content/case';
 import { COPYRIGHT, GITHUB_URL, PRIVACY_POLICY } from '../../src/content/legal';
 import { formatValue } from '../../src/lib/format';
+import { timelineTicks, type Diagram, type TreeNode } from '../../src/lib/diagram';
 import { parseInline, parseMarkdown, plainText, tidyCode, type InlineSpan } from '../../src/lib/markdown';
 
 export interface StaticPage {
@@ -101,6 +102,8 @@ function rich(text: string, heading: 2 | 3 = 2): string {
           return `<blockquote>${b.lines.map((l) => `<p>${spans(l)}</p>`).join('')}</blockquote>`;
         case 'code':
           return codeBlock(b.code, b.lang);
+        case 'diagram':
+          return b.diagram ? diagramHtml(b.diagram) : codeBlock(b.source, 'json');
         case 'table':
           return `<table><thead><tr>${b.header.map((h) => `<th>${spans(h)}</th>`).join('')}</tr></thead><tbody>${b.rows
             .map((r) => `<tr>${b.header.map((_, k) => `<td>${spans(r[k] ?? [])}</td>`).join('')}</tr>`)
@@ -110,6 +113,63 @@ function rich(text: string, heading: 2 | 3 = 2): string {
       }
     })
     .join('\n');
+}
+
+/**
+ * 다이어그램 — 앱은 상자 · 화살표로 그리고, 정적 페이지는 같은 내용을 목록 · 표로 담는다(첫 화면 · 크롤러용).
+ * 앱 화면과 같은 글만 쓴다: 제목 · 상자 글 · 설명.
+ */
+function diagramHtml(d: Diagram): string {
+  const box = (b: { label?: string; note?: string }) => `<strong>${inline(b.label ?? '')}</strong>${b.note ? ` — ${inline(b.note)}` : ''}`;
+  let body = '';
+  switch (d.type) {
+    case 'flow':
+      body = `<ol class="flow">${d.steps
+        .map(
+          (s) =>
+            `<li>${s.arrow ? `<span class="arrow">${inline(s.arrow)}</span> ` : ''}${
+              s.items?.length ? `${s.label ? `${inline(s.label)}: ` : ''}${s.items.map(box).join(' · ')}` : box(s)
+            }</li>`,
+        )
+        .join('')}</ol>`;
+      break;
+    case 'sequence':
+      body = `<ol class="flow">${d.messages
+        .map((m) =>
+          m.from === undefined && m.to === undefined
+            ? `<li class="note">${inline(m.note ?? '')}</li>`
+            : `<li>${esc(m.from ?? '')} ${m.reply ? '⇠' : '→'} ${esc(m.to ?? '')}: <strong>${inline(m.label ?? '')}</strong>${m.note ? ` — ${inline(m.note)}` : ''}</li>`,
+        )
+        .join('')}</ol>`;
+      break;
+    case 'layers': {
+      const head = d.columns ? `<thead><tr>${d.rows.some((r) => r.label) ? '<th></th>' : ''}${d.columns.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead>` : '';
+      body = `<table>${head}<tbody>${d.rows
+        .map(
+          (r) =>
+            `<tr>${d.rows.some((x) => x.label) ? `<th>${inline(r.label ?? '')}</th>` : ''}${r.items
+              .map((b) => `<td${b.span && b.span > 1 ? ` colspan="${b.span}"` : ''}>${box(b)}</td>`)
+              .join('')}</tr>`,
+        )
+        .join('')}</tbody></table>`;
+      break;
+    }
+    case 'tree': {
+      const walk = (n: TreeNode): string => `<li>${box(n)}${n.children?.length ? `<ul>${n.children.map(walk).join('')}</ul>` : ''}</li>`;
+      body = `<ul class="tree">${walk(d.root)}</ul>`;
+      break;
+    }
+    case 'timeline': {
+      const unit = d.unit ?? '';
+      body = `<table><thead><tr><th></th><th>${timelineTicks(d)
+        .map((t) => `${t}${unit}`)
+        .join(' · ')}</th></tr></thead><tbody>${d.lanes
+        .map((l) => `<tr><th>${inline(l.label)}</th><td>${l.bars.map((b) => `${b.label ? `<strong>${inline(b.label)}</strong> ` : ''}${b.start}~${b.end}${unit}`).join(', ')}</td></tr>`)
+        .join('')}</tbody></table>${d.marks?.length ? `<p>${d.marks.map((m) => `${inline(m.label)} ${m.at}${unit}`).join(' · ')}</p>` : ''}`;
+      break;
+    }
+  }
+  return `<figure class="diagram">${d.title ? `<figcaption class="title">${inline(d.title)}</figcaption>` : ''}${body}<p class="caption">${inline(d.caption)}</p></figure>`;
 }
 
 function codeBlock(code: string, lang?: string, filename?: string): string {
@@ -539,6 +599,10 @@ export const PRERENDER_STYLE = `<style id="tj-prerender">
 .tj-pre blockquote{margin:16px 0;padding:4px 16px;background:#E8F3FF;border-radius:10px}
 .tj-pre table{border-collapse:collapse;display:block;overflow-x:auto;font-size:14px;margin:12px 0}
 .tj-pre th,.tj-pre td{border:1px solid #E5E8EB;padding:8px 10px;text-align:left;vertical-align:top;min-width:96px}
+.tj-pre figure.diagram{margin:16px 0;padding:12px 16px;background:#FFFFFF;border:1px solid #E5E8EB;border-radius:12px}
+.tj-pre figure.diagram .title{font-size:14px;font-weight:700;color:#7C5CFF}
+.tj-pre figure.diagram .caption{font-size:14px;color:#4E5968;margin:8px 0 0}
+.tj-pre figure.diagram .arrow{color:#8B95A1;font-size:13px}
 .tj-pre ul,.tj-pre ol{padding-left:22px}
 .tj-pre li{margin:4px 0}
 .tj-pre footer{max-width:760px;margin:0 auto;padding:0 20px 48px;font-size:14px;color:#8B95A1}

@@ -45,6 +45,7 @@ import type {
   ValueType,
 } from '../src/content/types';
 import { correctChoiceText } from '../src/features/progress/choices';
+import { parseDiagram, validateDiagram, type Diagram } from '../src/lib/diagram';
 import { isOutputLanguage, OUTPUT_LANGUAGES, resolveQuestionVariant } from '../src/features/progress/code-variant';
 import { formatValue, resultsMatch } from './lib/harness/compare';
 import { buildCppProgram, mapCppErrors } from './lib/harness/cpp-harness';
@@ -103,6 +104,7 @@ function checkId(id: unknown, where: string) {
 /* ------------------------------------------------------------------ */
 
 const CODE_LANGS = new Set([
+  'diagram',
   'java',
   'kotlin',
   'python',
@@ -141,6 +143,16 @@ function checkInline(text: string, where: string, field: string) {
   if (bold % 2 !== 0) err(where, `${field}: 굵게(**) 짝이 맞지 않습니다: ${text.slice(0, 60)}`);
 }
 
+/** ```diagram 블록 — JSON · 구조 · 휴대폰에서 읽히는 한도 (src/lib/diagram.ts, docs/CONTENT_GUIDE.md 2-1) */
+function checkDiagram(source: string, where: string, field: string) {
+  const parsed = parseDiagram(source);
+  const problems = parsed.ok ? validateDiagram(parsed.diagram) : [{ level: 'error' as const, message: parsed.error }];
+  const label = parsed.ok ? ` (${(parsed.diagram as Diagram).type}${parsed.diagram.title ? ` · ${parsed.diagram.title}` : ''})` : '';
+  for (const p of problems) (p.level === 'error' ? err : warn)(where, `${field}: 다이어그램${label} — ${p.message}`);
+  diagramCount++;
+}
+let diagramCount = 0;
+
 function checkRich(text: unknown, where: string, field: string, min = 1) {
   if (!nonEmpty(text, where, field, min)) return;
   const lines = text.split('\n');
@@ -152,6 +164,7 @@ function checkRich(text: unknown, where: string, field: string, min = 1) {
     if (bold % 2 !== 0) err(where, `${field}: 굵게(**) 짝이 맞지 않습니다: "${joined.slice(0, 80)}"`);
     paragraph = [];
   };
+  let diagram: string[] | null = null;
   for (const raw of lines) {
     const line = raw.trimEnd();
     const fence = line.match(/^\s*```\s*([\w+-]*)\s*$/);
@@ -161,11 +174,18 @@ function checkRich(text: unknown, where: string, field: string, min = 1) {
         const lang = fence[1];
         if (lang && !CODE_LANGS.has(lang)) err(where, `${field}: 지원하지 않는 코드 블록 언어 "${lang}"`);
         if (/^\s+```/.test(line)) warn(where, `${field}: 코드 펜스(\`\`\`)는 줄 맨 앞에서 시작하세요`);
+        if (lang === 'diagram') diagram = [];
+      } else if (diagram) {
+        checkDiagram(diagram.join('\n'), where, field);
+        diagram = null;
       }
       inCode = !inCode;
       continue;
     }
-    if (inCode) continue;
+    if (inCode) {
+      diagram?.push(raw);
+      continue;
+    }
     if (line.trim() === '') {
       flushParagraph();
       continue;
@@ -1429,7 +1449,10 @@ async function collectOutputSources() {
 
 async function main() {
   console.log('콘텐츠 검증 시작\n');
-  if (SECTIONS.has('cs')) await validateCs();
+  if (SECTIONS.has('cs')) {
+    await validateCs();
+    console.log(`  다이어그램: ${diagramCount}개`);
+  }
   if (SECTIONS.has('algo-quiz')) await validateAlgoQuiz();
   if (SECTIONS.has('review')) await validateReview();
   if (SECTIONS.has('patterns')) await validateAlgoPatterns();

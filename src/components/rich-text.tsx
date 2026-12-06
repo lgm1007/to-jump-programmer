@@ -1,74 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Fragment, useMemo } from 'react';
-import { ScrollView, StyleSheet, Text as RNText, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, Text as RNText, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { parseInline, parseMarkdown, type InlineSpan } from '@/lib/markdown';
+import { parseMarkdown } from '@/lib/markdown';
 import { useColors } from '@/theme/theme-provider';
-import { fonts, radius, spacing, typography, type TypographyVariant } from '@/theme/tokens';
+import { radius, spacing, typography, type TypographyVariant } from '@/theme/tokens';
 
 import { CodeBlock } from './code-block';
-import { headingProps, type HeadingLevel } from './ui/text';
+import { DiagramView } from './diagram';
+import { InlineText } from './inline-text';
+import type { HeadingLevel } from './ui/text';
 
-export function InlineText({
-  spans,
-  variant = 'body',
-  color,
-  style,
-  numberOfLines,
-  heading,
-}: {
-  spans: InlineSpan[];
-  variant?: TypographyVariant;
-  color?: string;
-  style?: StyleProp<TextStyle>;
-  numberOfLines?: number;
-  /** 제목 단계 (웹에서 <h2> · <h3>) */
-  heading?: HeadingLevel;
-}) {
-  const c = useColors();
-  const base = typography[variant];
-  return (
-    <RNText {...headingProps(heading)} style={[base, { color: color ?? c.text }, style]} numberOfLines={numberOfLines}>
-      {spans.map((s, i) =>
-        s.code ? (
-          <RNText
-            key={i}
-            style={{
-              fontFamily: fonts.mono,
-              fontSize: (base.fontSize ?? 16) - 1.5,
-              color: c.codeKeyword,
-              backgroundColor: c.codeBg,
-              fontWeight: s.bold ? '700' : '400',
-            }}>
-            {` ${s.text} `}
-          </RNText>
-        ) : (
-          <RNText key={i} style={s.bold ? { fontWeight: '700', color: color ?? c.text } : undefined}>
-            {s.text}
-          </RNText>
-        ),
-      )}
-    </RNText>
-  );
-}
-
-/** 인라인 마크다운(굵게·코드)만 있는 한 줄 텍스트 */
-export function Inline({
-  text,
-  variant = 'body',
-  color,
-  style,
-  numberOfLines,
-}: {
-  text: string;
-  variant?: TypographyVariant;
-  color?: string;
-  style?: StyleProp<TextStyle>;
-  numberOfLines?: number;
-}) {
-  const spans = useMemo(() => parseInline(text), [text]);
-  return <InlineText spans={spans} variant={variant} color={color} style={style} numberOfLines={numberOfLines} />;
-}
+export { Inline, InlineText } from './inline-text';
 
 export function RichText({
   text,
@@ -154,6 +97,13 @@ export function RichText({
             );
           case 'code':
             return <CodeBlock key={i} code={b.code} language={b.lang} fontSize={codeFontSize} />;
+          case 'diagram':
+            // 읽지 못한 다이어그램(검증에서 걸러지지만)은 원문을 그대로 보여 준다
+            return b.diagram ? (
+              <DiagramView key={i} diagram={b.diagram} variant={variant} />
+            ) : (
+              <CodeBlock key={i} code={b.source} language="json" fontSize={codeFontSize} />
+            );
           case 'table':
             return (
               <ScrollView key={i} horizontal showsHorizontalScrollIndicator={false}>
