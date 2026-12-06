@@ -1,7 +1,8 @@
 /**
  * markdown-lite 파서 (docs/CONTENT_GUIDE.md 참고)
- * 지원: 문단, **굵게**, `코드`, - 목록, 1. 목록, ### 소제목, > 팁, ```코드 블록```, 표
+ * 지원: 문단, **굵게**, `코드`, - 목록, 1. 목록, ### 소제목, > 팁, ```코드 블록```, 표, ```diagram 그림(lib/diagram.ts)
  */
+import { parseDiagram, type Diagram } from './diagram';
 
 export interface InlineSpan {
   text: string;
@@ -16,7 +17,9 @@ export type Block =
   | { type: 'ordered'; items: { n: number; spans: InlineSpan[] }[] }
   | { type: 'quote'; lines: InlineSpan[][] }
   | { type: 'code'; lang: string; code: string }
-  | { type: 'table'; header: InlineSpan[][]; rows: InlineSpan[][][] };
+  | { type: 'table'; header: InlineSpan[][]; rows: InlineSpan[][][] }
+  /** ```diagram 블록 — 읽지 못하면 diagram 없이 error (화면은 원문을 코드 블록으로 보여 준다) */
+  | { type: 'diagram'; source: string; diagram?: Diagram; error?: string };
 
 export function parseInline(text: string): InlineSpan[] {
   const spans: InlineSpan[] = [];
@@ -118,7 +121,13 @@ export function parseMarkdown(source: string): Block[] {
         i++;
       }
       i++; // 닫는 펜스
-      blocks.push({ type: 'code', lang: fence[1] || 'text', code: code.join('\n') });
+      if (fence[1] === 'diagram') {
+        const source = code.join('\n');
+        const parsed = parseDiagram(source);
+        blocks.push(parsed.ok ? { type: 'diagram', source, diagram: parsed.diagram } : { type: 'diagram', source, error: parsed.error });
+      } else {
+        blocks.push({ type: 'code', lang: fence[1] || 'text', code: code.join('\n') });
+      }
       continue;
     }
     if (line.trim() === '') {
