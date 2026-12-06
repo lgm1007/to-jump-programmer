@@ -16,6 +16,7 @@ import { REVIEW_FRAMEWORKS } from '../src/content/review/frameworks';
 import type {
   AlgoPattern,
   AlgoTopicContent,
+  CaseGuide,
   CsCategoryContent,
   ReviewFrameworkContent,
   ReviewVariantContent,
@@ -60,13 +61,13 @@ function literal(v: unknown, indent = ''): string {
   throw new Error(`직렬화할 수 없는 값: ${typeof v}`);
 }
 
-function writeModule(file: string, typeName: string, value: unknown) {
+function writeModule(file: string, typeName: string, value: unknown, annotation = typeName) {
   mkdirSync(dirname(file), { recursive: true });
   const body = [
     HEADER,
     `import type { ${typeName} } from '@/content/types';`,
     '',
-    `const content: ${typeName} = ${literal(value)};`,
+    `const content: ${annotation} = ${literal(value)};`,
     '',
     'export default content;',
     '',
@@ -114,6 +115,7 @@ async function main() {
     patternCount++;
   }
 
+  const guideIds = new Set<string>();
   for (const cat of CS_CATEGORIES) {
     const c = await load<CsCategoryContent>(join(DATA, 'cs', `${cat.id}.ts`));
     // 대표 카테고리는 이론 레슨 전체 + 레슨마다 확인 퀴즈 5문제(기초 2 · 중급 2 · 심화 1, 모자라면 다른 난이도),
@@ -129,7 +131,11 @@ async function main() {
       quiz,
       cards: c.cards.slice(0, 1),
     });
+    for (const l of lessons) for (const f of l.improvement?.fixes ?? []) if (f.guide) guideIds.add(f.guide);
   }
+  // 실전 사례 공통 개선 방향 — 샘플 레슨이 가리키는 것만
+  const guides = await load<CaseGuide[]>(join(DATA, 'cs', 'case-guides.ts'));
+  writeModule(join(SAMPLE, 'cs', 'case-guides.ts'), 'CaseGuide', guides.filter((g) => guideIds.has(g.id)), 'CaseGuide[]');
 
   for (const fw of REVIEW_FRAMEWORKS) {
     const c = await load<ReviewFrameworkContent>(join(DATA, 'review', `${fw.id}.ts`));

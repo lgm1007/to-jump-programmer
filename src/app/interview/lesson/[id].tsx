@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
+import { CaseImprovementView } from '@/components/case-improvement';
 import { CaseBadge, LessonStatusBadge } from '@/components/lesson-status-badge';
 import { Inline, RichText } from '@/components/rich-text';
 import { Badge, DifficultyBadge } from '@/components/ui/badge';
@@ -13,6 +14,7 @@ import { ProgressBar } from '@/components/ui/progress';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { CS_CATEGORY_MAP, LESSON_MAP, LESSON_QUESTION_IDS, type CsLesson } from '@/content';
+import { splitCaseBody } from '@/content/case';
 import { AdSlot } from '@/features/ads';
 import { categoryLessons, LESSON_CHECK_COUNT, lessonStatus } from '@/features/progress/lessons';
 import { useProgress } from '@/features/progress/store';
@@ -53,6 +55,8 @@ function LessonContent({ lesson, fromQuiz }: { lesson: CsLesson; fromQuiz: boole
   const next = siblings[index + 1];
   const checkCount = Math.min(LESSON_CHECK_COUNT, LESSON_QUESTION_IDS[lesson.id]?.length ?? 0);
   const status = lessonStatus(record);
+  const bodyVariant = textSize === 'lg' ? 'body' : 'callout';
+  const bodyParts = useMemo(() => splitCaseBody(lesson.body), [lesson.body]);
 
   useEffect(() => {
     startLesson(lesson.id);
@@ -150,7 +154,16 @@ function LessonContent({ lesson, fromQuiz }: { lesson: CsLesson; fromQuiz: boole
         <Inline text={lesson.summary} variant="callout" color={c.textSecondary} />
       </View>
 
-      <RichText text={lesson.body} variant={textSize === 'lg' ? 'body' : 'callout'} headingLevel={2} />
+      {lesson.improvement ? (
+        // 실전 사례: '면접에서 말하는 법' 앞에 개선 방향 · 원리 · 고려 사항 정리를 끼워 넣는다
+        <>
+          <RichText text={bodyParts[0]} variant={bodyVariant} headingLevel={2} />
+          <CaseImprovementView improvement={lesson.improvement} variant={bodyVariant} />
+          {bodyParts[1] ? <RichText text={bodyParts[1]} variant={bodyVariant} headingLevel={2} /> : null}
+        </>
+      ) : (
+        <RichText text={lesson.body} variant={bodyVariant} headingLevel={2} />
+      )}
 
       <Card style={[styles.keyPoints, { borderLeftColor: c.cs }]}>
         <Text variant="captionStrong" tint={c.cs}>
@@ -160,7 +173,7 @@ function LessonContent({ lesson, fromQuiz }: { lesson: CsLesson; fromQuiz: boole
           <View key={i} style={styles.point}>
             <Ionicons name="checkmark-circle" size={18} color={c.cs} style={{ marginTop: 2 }} />
             <View style={{ flex: 1 }}>
-              <Inline text={point} variant={textSize === 'lg' ? 'body' : 'callout'} />
+              <Inline text={point} variant={bodyVariant} />
             </View>
           </View>
         ))}
