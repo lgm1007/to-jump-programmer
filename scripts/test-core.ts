@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 
 import {
+  ALL_ALGO_PATTERNS,
   ALL_LESSONS,
   CASE_GUIDE_MAP,
   CASE_GUIDES,
@@ -21,7 +22,7 @@ import {
   REVIEW_CONTENT,
 } from '../src/content';
 import { considerationTargets, splitCaseBody } from '../src/content/case';
-import type { CaseFix, CaseGuide, Considerations, Difficulty, McqChoicesQuestion, McqPoolQuestion, OxQuestion } from '../src/content/types';
+import type { AlgoTrace, CaseFix, CaseGuide, Considerations, Difficulty, McqChoicesQuestion, McqPoolQuestion, OxQuestion, SolveLanguage } from '../src/content/types';
 import { backupFileName, createBackup, describeBackup, parseBackup } from '../src/features/progress/backup';
 import { arrangeMcq, correctChoiceText, presentMcq, shuffledOrder } from '../src/features/progress/choices';
 import { resolveQuestionVariant } from '../src/features/progress/code-variant';
@@ -67,12 +68,20 @@ import {
   treeLinks,
   treeRow,
   validateDiagram,
+  walkAnchorRow,
+  walkExpand,
+  walkLevels,
+  walkStepFor,
+  walkTargets,
   type Diagram,
+  type FlowDiagram,
   type SequenceDiagram,
   type TimelineDiagram,
   type TreeDiagram,
 } from '../src/lib/diagram';
 import { parseInline, parseMarkdown } from '../src/lib/markdown';
+import { parentheticals, READABILITY, readabilityIssues, splitSentences } from '../src/lib/readability';
+import { codeExcerpt, maxPointerStack, pointersAt, resolveTraceViews, toneOf, traceLines, usesEndSlot, validateTrace } from '../src/lib/trace';
 import { staticPages } from './lib/prerender';
 
 let passed = 0;
@@ -893,6 +902,191 @@ test('다이어그램 배치: 트리 층 칸 · 연결선, 타임라인 눈금, 
   assert.match(describeDiagram(heap), /그림: .*1 \(3 \(7, 4\), 2\)/);
 });
 
+console.log('diagram walk');
+test('따라가기: focus 번호(1부터)를 조각으로 풀고, 그림에 없는 번호 · 빈 설명은 오류', () => {
+  const cap = '요청이 캐시를 먼저 보고 없으면 DB 에서 읽어 옵니다';
+  const flow: FlowDiagram = {
+    type: 'flow',
+    caption: cap,
+    steps: [{ label: '요청' }, { label: '캐시 조회' }, { label: '결과', items: [{ label: '적중' }, { label: '미스', tone: 'warning' }] }, { label: 'DB 조회' }],
+    walk: [
+      { focus: [1], text: '요청이 들어옵니다.' },
+      { focus: ['2'], text: '먼저 캐시에서 키를 찾습니다.' },
+      { focus: [3], text: '있으면 바로 돌려주고, 없으면 미스입니다.' },
+      { focus: ['3.2', 4], text: '미스일 때만 DB 까지 갑니다.' },
+    ],
+  };
+  assert.deepEqual(validateDiagram(flow).filter((p) => p.level === 'error'), []);
+  // 나란한 상자가 있는 단계는 단계 번호가 그 상자 전체를 가리킨다
+  assert.deepEqual(walkExpand(flow, 3), ['3.1', '3.2']);
+  assert.deepEqual(walkExpand(flow, '3.2'), ['3.2']);
+  assert.deepEqual(walkExpand(flow, 9), []);
+  assert.ok(walkTargets(flow).includes('3') && walkTargets(flow).includes('3.1') && !walkTargets(flow).includes('1.1'));
+  const errs = (d: unknown) => validateDiagram(d as Diagram).filter((p) => p.level === 'error').map((p) => p.message);
+  assert.ok(errs({ ...flow, walk: [{ focus: [1], text: '요청이 들어옵니다.' }, { focus: [5], text: '없는 단계를 가리킵니다.' }] }).some((m) => /그림에 없습니다/.test(m)));
+  assert.ok(errs({ ...flow, walk: [{ focus: [1], text: '' }, { focus: [2], text: '설명' }] }).some((m) => /text/.test(m)));
+  assert.ok(errs({ ...flow, walk: [{ focus: [1], text: '한 단계뿐인 따라가기' }] }).some((m) => /walk/.test(m)));
+  assert.ok(errs({ ...flow, walk: [{ focus: [], text: '가리키는 곳이 없음' }, { focus: [1, 1], text: '같은 번호 두 번' }] }).length >= 2);
+  // 종류별 번호: 순서도는 메시지(메모 포함), 계층은 행 · 행.상자, 트리는 경로, 타임라인은 레인 · 레인.막대 · m표시선
+  const seq = { type: 'sequence', caption: cap, actors: ['A', 'B'], messages: [{ from: 'A', to: 'B', label: '요청' }, { note: '처리 중' }, { from: 'B', to: 'A', label: '응답', reply: true }] } as Diagram;
+  assert.deepEqual(walkTargets(seq), ['1', '2', '3']);
+  const layers = { type: 'layers', caption: cap, rows: [{ items: [{ label: 'a' }] }, { items: [{ label: 'b' }, { label: 'c' }] }] } as Diagram;
+  assert.deepEqual(walkExpand(layers, 2), ['2.1', '2.2']);
+  const tree = { type: 'tree', caption: cap, root: { label: '뿌리', children: [{ label: 'a' }, { label: 'b', children: [{ label: 'c' }] }] } } as Diagram;
+  assert.deepEqual(walkTargets(tree), ['1', '1.1', '1.2', '1.2.1']);
+  assert.deepEqual(walkExpand(tree, '1'), ['1']);
+  assert.deepEqual(treeRow((tree as TreeDiagram).root, 2).map((c) => c.path), [null, '1.2.1']);
+  const timeline = { type: 'timeline', caption: cap, start: 0, end: 10, lanes: [{ label: 'P1', bars: [{ start: 0, end: 4 }, { start: 6, end: 8 }] }], marks: [{ at: 5, label: '선점' }] } as Diagram;
+  assert.deepEqual(walkTargets(timeline), ['1.1', '1.2', 'm1', '1']);
+  assert.deepEqual(walkExpand(timeline, 'm1'), ['m1']);
+});
+test('따라가기: 단계마다 조각의 강조 수준(지금 · 지나옴 · 아직 · 그 밖), 누른 조각의 단계, 말풍선 줄', () => {
+  const flow: FlowDiagram = {
+    type: 'flow',
+    caption: '요청이 캐시를 먼저 보고 없으면 DB 에서 읽어 옵니다',
+    steps: [{ label: '요청' }, { label: '캐시 조회' }, { items: [{ label: '적중' }, { label: '미스' }] }, { label: 'DB 조회' }, { label: '로그' }],
+    walk: [
+      { focus: [1], text: '요청이 들어옵니다.' },
+      { focus: [2], text: '캐시에서 키를 찾습니다.' },
+      { focus: ['3.2', 4], text: '미스일 때만 DB 까지 갑니다.' },
+      { focus: [2], text: '읽어 온 값을 캐시에 채웁니다.' },
+    ],
+  };
+  assert.deepEqual(walkLevels(flow, 1), { '1': 'seen', '2': 'focus', '3.1': 'rest', '3.2': 'ahead', '4': 'ahead', '5': 'rest' });
+  // 뒤 단계에서 다시 가리키는 조각이라도 이미 지나왔으면 '지나옴'
+  assert.equal(walkLevels(flow, 2)['2'], 'seen');
+  assert.equal(walkLevels(flow, 3)['2'], 'focus');
+  // 같은 조각을 여러 단계가 가리키면 지금 단계 다음 것부터 돌아가며 고른다
+  assert.equal(walkStepFor(flow, '2'), 1);
+  assert.equal(walkStepFor(flow, '2', 1), 3);
+  assert.equal(walkStepFor(flow, '2', 3), 1);
+  assert.equal(walkStepFor(flow, '5'), -1);
+  // 말풍선은 그 단계가 가리키는 맨 아래 줄 밑에
+  assert.equal(walkAnchorRow(flow, 2), 3);
+  assert.equal(walkAnchorRow(flow, 0), 0);
+  assert.match(describeDiagram(flow), /따라가기: 1\. 요청이 들어옵니다\. 2\. /);
+});
+
+console.log('algorithm trace');
+const LANGS: SolveLanguage[] = ['python', 'javascript', 'java', 'kotlin', 'cpp'];
+const sameLines = (lines: number[]) => Object.fromEntries(LANGS.map((l) => [l, lines])) as Record<SolveLanguage, number[]>;
+const sampleCode = Object.fromEntries(LANGS.map((l) => [l, 'def solution(arr):\n    lo, hi = 0, len(arr)\n\n    while lo < hi:\n        lo += 1\n    return lo\n'])) as Record<SolveLanguage, string>;
+const sampleTrace = (): AlgoTrace => ({
+  input: [[1, 3, 5]],
+  output: 3,
+  regions: { init: sameLines([2]), loop: sameLines([4, 5]), done: sameLines([6]) },
+  views: [
+    { id: 'arr', type: 'array', label: 'arr', values: [1, 3, 5] },
+    { id: 'vars', type: 'vars', values: { lo: 0 } },
+  ],
+  steps: [
+    { at: 'init', text: '`lo` 는 0, `hi` 는 배열 길이 3에서 시작합니다.', state: { arr: { pointers: { lo: 0, hi: 3 } } } },
+    { at: 'loop', text: '`lo` 를 한 칸 옮깁니다. 지나온 칸은 흐리게 둡니다.', state: { arr: { pointers: { lo: 1, hi: 3 }, mark: { muted: [0] } }, vars: { values: { lo: 1 } } } },
+    { at: 'done', text: '`lo` 가 `hi` 와 만나면 3을 돌려줍니다.', state: { arr: { pointers: { lo: 3, hi: 3 }, mark: { success: [0, 1, 2] } }, vars: { values: { lo: 3 }, mark: { success: ['lo'] } } } },
+  ],
+});
+test('동작 따라가기: 단계의 그림은 views 정의 위에 그 단계 상태만 덮어쓴다 (앞 단계는 이어받지 않음)', () => {
+  const t = sampleTrace();
+  const [arr1, vars1] = resolveTraceViews(t, 1);
+  assert.ok(arr1.type === 'array' && arr1.label === 'arr');
+  assert.deepEqual(arr1.type === 'array' && [arr1.values, arr1.pointers, arr1.mark], [[1, 3, 5], { lo: 1, hi: 3 }, { muted: [0] }]);
+  assert.deepEqual(vars1.type === 'vars' && vars1.values, { lo: 1 });
+  // 2단계의 muted 표시는 3단계로 넘어오지 않는다
+  const [arr2] = resolveTraceViews(t, 2);
+  assert.deepEqual(arr2.type === 'array' && arr2.mark, { success: [0, 1, 2] });
+  assert.deepEqual(traceLines(t, 1, 'kotlin'), [4, 5]);
+  assert.deepEqual(traceLines(t, 9, 'python'), []);
+  // 포인터가 겹치는 칸 수 · '끝 다음 칸'은 전체 단계 기준 — 단계가 바뀌어도 그림 높이가 같다
+  assert.ok(arr2.type === 'array');
+  assert.deepEqual(arr2.type === 'array' && pointersAt(arr2), [[], [], [], ['lo', 'hi']]);
+  assert.equal(maxPointerStack(t, 'arr'), 2);
+  assert.equal(usesEndSlot(t, 'arr'), true);
+  assert.equal(usesEndSlot(t, 'vars'), false);
+  assert.deepEqual(toneOf({ success: [1, 2], muted: [0] }), { '0': 'muted', '1': 'success', '2': 'success' });
+  assert.deepEqual(toneOf<[number, number]>({ primary: [[1, 2]] }, (c) => `${c[0]},${c[1]}`), { '1,2': 'primary' });
+});
+test('동작 따라가기: 실행 중인 줄 발췌는 공통 들여쓰기를 빼고, 건너뛴 곳을 표시한다', () => {
+  const ex = codeExcerpt(sampleCode.python, [5, 4, 2, 99]);
+  assert.deepEqual(ex, [
+    { n: 2, text: 'lo, hi = 0, len(arr)', gap: false },
+    { n: 4, text: 'while lo < hi:', gap: true },
+    { n: 5, text: '    lo += 1', gap: false },
+  ]);
+  assert.deepEqual(codeExcerpt(sampleCode.python, []), []);
+});
+test('동작 따라가기 검증: 없는 구간 · 범위 밖 줄 · 포인터 · 색 대상 · 그림 id 는 오류', () => {
+  const errs = (t: AlgoTrace) => validateTrace(t, sampleCode).filter((p) => p.level === 'error').map((p) => p.message);
+  assert.deepEqual(validateTrace(sampleTrace(), sampleCode), []);
+  const edit = (f: (t: AlgoTrace) => void) => {
+    const t = sampleTrace();
+    f(t);
+    return errs(t);
+  };
+  assert.ok(edit((t) => (t.steps[1].at = 'nowhere')).some((m) => /regions 에 없습니다/.test(m)));
+  assert.ok(edit((t) => (t.regions.loop.cpp = [40])).some((m) => /40번째 줄이 없습니다/.test(m)));
+  assert.ok(edit((t) => (t.steps[0].state = { arr: { pointers: { lo: 4 } } })).some((m) => /pointers\.lo/.test(m)));
+  assert.ok(edit((t) => (t.steps[0].state = { arr: { mark: { success: [3] } } })).some((m) => /그림에 없습니다/.test(m)));
+  assert.ok(edit((t) => (t.steps[0].state = { arr: { mark: { blue: [0] } as never } })).some((m) => /색/.test(m)));
+  assert.ok(edit((t) => (t.steps[0].state = { queue: { values: [] } })).some((m) => /views 에 없습니다/.test(m)));
+  assert.ok(edit((t) => (t.steps = t.steps.slice(0, 2))).some((m) => /steps 는/.test(m)));
+  assert.ok(edit((t) => (t.steps[0].text = '짧음')).some((m) => /text/.test(m)));
+  assert.ok(edit((t) => t.views.push({ id: 'arr', type: 'array', values: [] })).some((m) => /겹칩니다/.test(m)));
+  // 빈 줄 · 닫는 괄호뿐인 줄, 쓰이지 않는 구간은 경고
+  const t = sampleTrace();
+  t.regions.loop.python = [3, 4];
+  t.regions.unused = sameLines([2]);
+  const warns = validateTrace(t, sampleCode).filter((p) => p.level === 'warn').map((p) => p.message);
+  assert.ok(warns.some((m) => /빈 줄/.test(m)) && warns.some((m) => /unused/.test(m)));
+  // 표 · 그래프
+  const grid = sampleTrace();
+  grid.views = [{ id: 'dp', type: 'grid', rows: [[0, 1], [1, 2]], rowLabels: ['a', 'b'], colLabels: ['x', 'y'], mark: { primary: [[1, 1]] } }];
+  grid.steps.forEach((s) => (s.state = undefined));
+  assert.deepEqual(errs(grid), []);
+  grid.steps[0].state = { dp: { mark: { primary: [[2, 0]] } } };
+  assert.ok(errs(grid).some((m) => /그림에 없습니다/.test(m)));
+  const graph = sampleTrace();
+  graph.views = [{ id: 'g', type: 'graph', nodes: [{ id: 'A', x: 0, y: 0 }, { id: 'B', x: 1, y: 1 }], edges: [{ from: 'A', to: 'B', label: 3 }] }];
+  graph.steps.forEach((s) => (s.state = undefined));
+  graph.steps[0].state = { g: { mark: { success: ['A'] }, edgeMark: { primary: ['B-A'] }, notes: { B: 3 } } };
+  assert.deepEqual(errs(graph), []);
+  graph.views = [{ ...graph.views[0], directed: true } as AlgoTrace['views'][number]];
+  assert.ok(errs(graph).some((m) => /edgeMark/.test(m)), '방향 그래프는 간선 방향이 맞아야 한다');
+});
+test('콘텐츠의 동작 따라가기는 모두 구조 검증을 통과하고, 그 구현의 코드 줄을 가리킨다', () => {
+  for (const p of ALL_ALGO_PATTERNS) {
+    p.implementations.forEach((im, i) => {
+      if (!im.trace) return;
+      const errors = validateTrace(im.trace, im.code).filter((x) => x.level === 'error');
+      assert.deepEqual(errors, [], `${p.id}#${i + 1}`);
+      assert.equal(im.trace.input.length, p.example.signature.params.length, `${p.id}#${i + 1} input`);
+    });
+  }
+});
+
+console.log('readability');
+test('읽기 쉬운 글: 괄호 밖에서 문장을 끊고, 긴 문장 · 문단 · 목록 항목 · 괄호 풀이를 찾는다', () => {
+  assert.deepEqual(splitSentences('p75(사용자 75%가 겪는 값. 예시)가 4.8초였습니다. 버전은 v1.2 입니다. 끝'), ['p75(사용자 75%가 겪는 값. 예시)가 4.8초였습니다.', '버전은 v1.2 입니다.', '끝']);
+  assert.deepEqual(parentheticals('A(가(나)다)와 B(라)'), ['가(나)다', '라']);
+  // 반열린 구간 표기는 괄호 짝이 맞지 않아도 문장을 끊는다, 인라인 코드 안의 괄호 · 점은 풀이 · 문장 끝이 아니다
+  assert.deepEqual(splitSentences('구간 (j, i] 의 합입니다. 구간 [lo, hi) 를 좁힙니다. 끝'), ['구간 (j, i] 의 합입니다.', '구간 [lo, hi) 를 좁힙니다.', '끝']);
+  assert.deepEqual(readabilityIssues('`repository.findById(id).orElseThrow(() -> new NotFoundException(id))` 로 바꿉니다.'), []);
+  assert.deepEqual(readabilityIssues('구매 이력(`purchaseRepo.findOneBy({ userId, productId, status: PAID })`)을 먼저 확인합니다.'), []);
+  const kinds = (text: string) => readabilityIssues(text).map((i) => i.kind);
+  assert.deepEqual(kinds('짧은 문장입니다. 이것도 짧습니다.'), []);
+  const long = `${'가'.repeat(READABILITY.sentence)}입니다.`;
+  assert.deepEqual(kinds(long), ['sentence']);
+  assert.deepEqual(kinds(`- ${long}`), ['sentence']);
+  assert.deepEqual(kinds(`용어(${'풀'.repeat(READABILITY.paren + 1)})를 씁니다.`), ['paren']);
+  assert.deepEqual(kinds('RUM(실제 사용자 측정 방식)으로 LCP(가장 큰 요소가 그려진 시점)의 p75(사용자 75%의 값)를 봤습니다.'), ['parens']);
+  // 짧은 표기 괄호 — (예시), (L4) — 는 겹쳐도 세지 않는다
+  assert.deepEqual(kinds('p75(예시)가 4.8초(예시)에서 2.1초(예시)로 줄었습니다.'), []);
+  const sentence = `${'나'.repeat(60)}입니다. `;
+  assert.deepEqual(kinds(sentence.repeat(6)), ['paragraph']);
+  assert.deepEqual(kinds(`1. ${sentence.repeat(4)}`), ['item']);
+  // 코드 블록 · 표 · 그림 · 소제목은 보지 않는다
+  assert.deepEqual(kinds(`### ${'제'.repeat(200)}\n\n\`\`\`text\n${'코'.repeat(400)}\n\`\`\`\n\n| a | b |\n|---|---|\n| ${'표'.repeat(200)} | 1 |`), []);
+});
+
 console.log('web pages');
 test('웹 정적 페이지: 콘텐츠 화면마다 제목 · 설명 · 본문 HTML, 앱 기능 화면은 noindex', () => {
   const pages = staticPages('/');
@@ -922,6 +1116,14 @@ test('웹 정적 페이지: 콘텐츠 화면마다 제목 · 설명 · 본문 HT
     const html = pages.find((p) => p.path === `interview/lesson/${l.id}`)!.html;
     assert.ok(/<figure class="diagram">[\s\S]*?<p class="caption">/.test(html), `${l.id}: 다이어그램`);
     assert.ok(!html.includes('```diagram') && !/"type":/.test(html), `${l.id}: 다이어그램 원문이 보임`);
+    // 단계별 따라가기의 설명은 그림 안에 목록으로 실린다
+    const walks = parseMarkdown(l.body).filter((b) => b.type === 'diagram' && b.diagram?.walk?.length).length;
+    assert.equal((html.match(/<ol class="walk">/g) ?? []).length, walks, `${l.id}: 따라가기`);
+  }
+  // 알고리즘 유형 페이지에는 동작 따라가기의 입력과 단계 설명이 실린다
+  for (const p of ALL_ALGO_PATTERNS) {
+    const html = pages.find((x) => x.path === `algorithm/pattern/${p.id}`)!.html;
+    assert.equal((html.match(/<ol class="walk">/g) ?? []).length, p.implementations.filter((im) => im.trace).length, `${p.id}: 동작 따라가기`);
   }
   // 실전 사례 레슨은 개선 방향 정리를 '면접에서 말하는 법' 앞에 싣는다
   for (const l of ALL_LESSONS.filter((x) => x.improvement)) {

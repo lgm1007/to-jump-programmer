@@ -328,19 +328,19 @@ class PostCursorPagination(CursorPagination):
         prompt: '이 코드에서 개선이 필요한 점을 모두 고르세요.',
         options: [
           {
-            text: '`get_queryset()`의 결과가 클래스 수준에 캐시되어 새 게시글이 목록에 보이지 않습니다',
+            text: '`get_queryset()` 결과가 클래스 수준에 캐시되어 새 게시글이 보이지 않습니다',
             correct: false,
           },
           {
-            text: '게시글마다 작성자·태그·댓글 수를 가져오는 쿼리가 추가로 실행됩니다',
+            text: '게시글마다 작성자·태그·댓글 수를 가져오는 쿼리가 추가로 실행되는 N+1 문제가 있습니다',
             correct: true,
           },
           {
-            text: '`SlugRelatedField`에 `read_only=True`를 지정해 응답에서 태그가 빠집니다',
+            text: '`SlugRelatedField`의 `read_only=True` 때문에 응답에서 태그가 빠집니다',
             correct: false,
           },
           {
-            text: '페이지네이션이 꺼져 있어 전체 게시글을 한 번에 조회·응답합니다',
+            text: '페이지네이션이 꺼져 있어 게시글이 아무리 많아도 전체를 한 번에 조회·응답합니다',
             correct: true,
           },
           {
@@ -348,7 +348,7 @@ class PostCursorPagination(CursorPagination):
             correct: false,
           },
           {
-            text: '`Comment`에 `related_name`이 없어 `obj.comments`에서 `AttributeError`가 납니다',
+            text: '`Comment`에 `related_name`이 없어 `obj.comments`에서 에러가 납니다',
             correct: false,
           },
         ],

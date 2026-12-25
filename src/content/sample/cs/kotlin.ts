@@ -109,13 +109,13 @@ fun printLength(p: Profile, s: String?) {
       categoryId: 'kotlin',
       difficulty: 1,
       question: 'Kotlin 의 널 안전성(null safety)은 어떻게 동작하나요? Java 와 비교해 설명해주세요.',
-      answer: `Java 는 모든 참조 타입이 null 을 가질 수 있지만 타입만 보고는 알 수 없어서, NPE 가 실행 중에야 드러납니다. Kotlin 은 \`String\` 과 \`String?\` 처럼 **null 가능 여부를 타입에 포함**시켜, nullable 값을 검사 없이 사용하면 컴파일 에러를 냅니다.
+      answer: `Java 는 모든 참조 타입이 null 을 가질 수 있지만 타입만 보고는 알 수 없어서, NPE(\`NullPointerException\`)가 실행 중에야 드러납니다. Kotlin 은 \`String\` 과 \`String?\` 처럼 **null 가능 여부를 타입에 포함**시켜, nullable 값을 검사 없이 사용하면 컴파일 에러를 냅니다.
 
 - nullable 값은 \`?.\` 로 안전하게 호출하고, \`?:\` 로 기본값이나 예외를 지정합니다.
 - \`if (x != null)\` 로 검사한 뒤에는 스마트 캐스트 덕분에 바로 non-null 처럼 씁니다.
 - \`!!\` 는 null 이면 NPE 를 던지므로 거의 쓰지 않습니다.
 
-다만 Java 코드에서 받은 값은 플랫폼 타입이라 컴파일러가 검사하지 않으므로, 경계에서 nullable 로 받아 처리합니다. 실무에서는 \`findByIdOrNull(id) ?: throw NotFoundException(id)\` 같은 패턴을 자주 씁니다.`,
+다만 Java 코드에서 받은 값은 플랫폼 타입(null 여부 정보가 없는 Java 값의 타입)이라 컴파일러가 검사하지 않으므로, 경계에서 nullable 로 받아 처리합니다. 실무에서는 \`findByIdOrNull(id) ?: throw NotFoundException(id)\` 같은 패턴을 자주 씁니다.`,
       keywords: [
         'nullable 타입',
         '안전 호출 ?.',
@@ -137,7 +137,7 @@ fun printLength(p: Profile, s: String?) {
         },
         {
           question: '스마트 캐스트가 동작하지 않는 경우는 언제인가요?',
-          answer: '검사와 사용 사이에 값이 바뀔 수 있다고 컴파일러가 판단하면 동작하지 않습니다. 클래스의 `var` 프로퍼티, `open` 이거나 커스텀 getter 가 있는 `val` 프로퍼티(읽을 때마다 다른 값일 수 있음), 다른 모듈에 선언된 public 프로퍼티가 대표적이고, 지역 `var` 도 그 값을 바꾸는 람다에 캡처되면 안 됩니다. 이럴 때는 값을 지역 `val` 로 복사한 뒤 검사하거나 `?.let { }` 으로 받아 씁니다.',
+          answer: '검사와 사용 사이에 값이 바뀔 수 있다고 컴파일러가 판단하면 동작하지 않습니다. 클래스의 `var` 프로퍼티, `open` 이거나 커스텀 getter 가 있는 `val` 프로퍼티(읽을 때마다 다른 값일 수 있음), 다른 모듈에 선언된 public 프로퍼티가 대표적입니다. 지역 `var` 도 그 값을 바꾸는 람다에 캡처되면(람다가 그 변수를 붙잡아 쓰면) 안 됩니다. 이럴 때는 값을 지역 `val` 로 복사한 뒤 검사하거나 `?.let { }` 으로 받아 씁니다.',
         },
       ],
     },

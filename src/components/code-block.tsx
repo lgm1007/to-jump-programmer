@@ -9,7 +9,8 @@ import { fonts, radius, type Colors } from '@/theme/tokens';
 
 import { Text } from './ui/text';
 
-export type LineMark = 'selected' | 'hit' | 'miss' | 'wrong' | 'issue' | 'add' | 'del';
+/** run = 동작 따라가기에서 지금 실행 중인 줄 */
+export type LineMark = 'selected' | 'run' | 'hit' | 'miss' | 'wrong' | 'issue' | 'add' | 'del';
 
 export interface CodeBlockProps {
   code: string;
@@ -62,6 +63,8 @@ function markBackground(mark: LineMark | undefined, c: Colors): string | undefin
   switch (mark) {
     case 'selected':
       return c.codeSelected;
+    case 'run':
+      return c.algoSoft;
     case 'hit':
       return c.successSoft;
     case 'miss':
@@ -82,6 +85,8 @@ function markAccent(mark: LineMark | undefined, c: Colors): string | undefined {
   switch (mark) {
     case 'selected':
       return c.warning;
+    case 'run':
+      return c.algo;
     case 'hit':
       return c.success;
     case 'miss':

@@ -82,7 +82,7 @@ for post in qs:
         },
         {
           text: '게시글 수 + 1번',
-          why: '`title`은 `Post` 테이블의 일반 컬럼이라 목록을 조회할 때 함께 가져옵니다. 객체마다 추가 쿼리가 나가는 것은 FK 같은 관계 필드에 처음 접근할 때입니다.',
+          why: '`title`은 `Post` 테이블의 일반 컬럼이라 목록을 조회할 때 함께 가져옵니다. 객체마다 추가 쿼리가 나가는 것은 FK(외래 키) 같은 관계 필드에 처음 접근할 때입니다.',
         },
       ],
       explanation: `QuerySet은 **지연 평가(lazy evaluation)**됩니다. \`filter()\`, \`exclude()\`, \`order_by()\`는 조건만 쌓은 새 QuerySet을 반환할 뿐 DB에 접근하지 않습니다.
@@ -104,13 +104,13 @@ for post in qs:
       categoryId: 'django',
       difficulty: 1,
       question: 'Django에서 HTTP 요청이 들어와 응답이 나가기까지의 흐름을 설명해주세요.',
-      answer: `1. Nginx 같은 웹 서버를 거쳐 Gunicorn(WSGI)이나 Uvicorn(ASGI) 같은 애플리케이션 서버가 요청을 받고, Django 핸들러가 \`HttpRequest\` 객체를 만듭니다.
-2. \`MIDDLEWARE\` 목록을 **위에서 아래로** 통과하며 보안 헤더, 세션, CSRF, 인증 처리가 적용됩니다.
-3. URLconf가 경로에 맞는 뷰(View)를 찾습니다.
-4. 뷰가 모델(ORM)로 데이터를 다루고, 템플릿을 렌더링하거나 JSON을 만들어 \`HttpResponse\`를 반환합니다.
+      answer: `1. Nginx 같은 웹 서버를 거쳐 Gunicorn(동기 규약 WSGI)이나 Uvicorn(비동기 규약 ASGI) 같은 애플리케이션 서버가 요청을 받고, Django 핸들러가 \`HttpRequest\` 객체를 만듭니다.
+2. \`MIDDLEWARE\` 목록을 **위에서 아래로** 통과하며 보안 헤더, 세션, CSRF(사이트 간 요청 위조) 방어, 인증 처리가 적용됩니다.
+3. URLconf(URL과 뷰를 잇는 \`urls.py\` 설정)가 경로에 맞는 뷰(View)를 찾습니다.
+4. 뷰가 모델(객체로 DB를 다루는 ORM)로 데이터를 다루고, 템플릿을 렌더링하거나 JSON을 만들어 \`HttpResponse\`를 반환합니다.
 5. 응답은 미들웨어를 **아래에서 위로** 거쳐 클라이언트로 나갑니다.
 
-미들웨어는 양파 구조라 순서가 중요합니다. 예를 들어 \`AuthenticationMiddleware\`는 \`SessionMiddleware\` 뒤에 와야 하고, 중간 미들웨어가 응답을 바로 반환하면 안쪽 미들웨어와 뷰는 실행되지 않습니다. 실무에서는 요청 ID 부여나 응답 시간 로깅 같은 공통 처리를 커스텀 미들웨어로 구현합니다.`,
+미들웨어는 양파 구조(바깥 미들웨어가 안쪽을 차례로 감싸는 구조)라 순서가 중요합니다. 예를 들어 \`AuthenticationMiddleware\`는 \`SessionMiddleware\` 뒤에 와야 하고, 중간 미들웨어가 응답을 바로 반환하면 안쪽 미들웨어와 뷰는 실행되지 않습니다. 실무에서는 요청 ID 부여나 응답 시간 로깅 같은 공통 처리를 커스텀 미들웨어로 구현합니다.`,
       keywords: [
         'WSGI/ASGI 핸들러',
         '미들웨어 순서',
@@ -121,7 +121,11 @@ for post in qs:
       followUps: [
         {
           question: '커스텀 미들웨어는 어떻게 작성하고, 어떤 용도로 써 봤나요?',
-          answer: '`get_response`를 받아 저장하는 `__init__`과, 요청을 받아 응답을 돌려주는 `__call__`을 가진 클래스(또는 같은 구조의 함수 팩토리)를 만들어 `MIDDLEWARE`에 등록합니다. 대표적인 용도는 요청 ID입니다. 요청 단계에서 `X-Request-ID` 헤더를 읽거나 새로 만들어 `contextvars`에 넣고 로깅 필터가 모든 로그에 찍게 한 뒤, 응답 단계에서 같은 값을 응답 헤더로 돌려주면 장애 때 한 요청의 로그를 묶어 추적할 수 있습니다. 미들웨어는 모든 요청에서 실행되므로 DB 조회 같은 무거운 일은 넣지 않습니다.',
+          answer: `클래스(또는 같은 구조의 함수 팩토리)를 만들어 \`MIDDLEWARE\`에 등록합니다. 이 클래스는 \`get_response\`를 받아 저장하는 \`__init__\`과, 요청을 받아 응답을 돌려주는 \`__call__\`로 이루어집니다.
+
+대표적인 용도는 요청 ID입니다. 요청 단계에서 \`X-Request-ID\` 헤더를 읽거나 새로 만들어 \`contextvars\`(실행 흐름마다 따로 값을 담는 파이썬 표준 모듈)에 넣고 로깅 필터가 모든 로그에 찍게 합니다. 응답 단계에서는 같은 값을 응답 헤더로 돌려줍니다. 이렇게 하면 장애 때 한 요청의 로그를 묶어 추적할 수 있습니다.
+
+미들웨어는 모든 요청에서 실행되므로 DB 조회 같은 무거운 일은 넣지 않습니다.`,
           followUps: [
             {
               question: '요청 ID를 `contextvars` 대신 `threading.local`에 담으면 안 되나요?',

@@ -16,7 +16,7 @@ const content: AlgoTopicContent = {
       type: 'mcq',
       difficulty: 1,
       prompt: '이분 탐색을 적용하기 위해 반드시 필요한 조건은?',
-      correct: '탐색 대상이 정렬되어 있거나, 판정 결과가 한 지점을 기준으로 한 번만 바뀌어야 한다',
+      correct: '값이 정렬되어 있거나, 판정 결과가 한 번만 바뀌는 단조성이 있어야 한다',
       distractors: [
         {
           text: '원소가 모두 서로 달라야 하며, 중복 값이 있으면 위치를 정할 수 없다',

@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AlgoTracePlayer } from '@/components/algo-trace';
 import { CodeBlock, type LineMark } from '@/components/code-block';
 import { ReviewLanguageToggle } from '@/components/review-language-toggle';
 import { Inline, RichText } from '@/components/rich-text';
@@ -26,6 +27,7 @@ import { useProgress } from '@/features/progress/store';
 import { formatValue } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { LANGUAGE_LABEL } from '@/lib/highlight';
+import { traceLines } from '@/lib/trace';
 import { useColors } from '@/theme/theme-provider';
 import { fonts, spacing } from '@/theme/tokens';
 
@@ -54,6 +56,9 @@ function PatternContent({ pattern }: { pattern: AlgoPattern }) {
   const toggleBookmark = useProgress((s) => s.toggleBookmark);
   const [implIndex, setImplIndex] = useState(0);
   const [pointIndex, setPointIndex] = useState(0);
+  const [traceStep, setTraceStep] = useState(0);
+  // 아래 전체 코드에 표시할 줄 — 마지막으로 만진 쪽(동작 따라가기의 실행 줄 · 핵심 해설의 줄)
+  const [focus, setFocus] = useState<'trace' | 'point'>('point');
 
   const topic = ALGO_TOPIC_MAP[pattern.topicId];
   const siblings = ALGO_PATTERNS[pattern.topicId] ?? [];
@@ -61,7 +66,11 @@ function PatternContent({ pattern }: { pattern: AlgoPattern }) {
   const impl = pattern.implementations[implIndex];
   const point = impl.keyPoints[pointIndex];
   const pointLines = point?.lines[language] ?? [];
-  const marks = Object.fromEntries(pointLines.map((n) => [n, 'selected' as LineMark]));
+  const trace = impl.trace;
+  const marks: Record<number, LineMark> =
+    trace && focus === 'trace'
+      ? Object.fromEntries(traceLines(trace, traceStep, language).map((n) => [n, 'run' as LineMark]))
+      : Object.fromEntries(pointLines.map((n) => [n, 'selected' as LineMark]));
   // 관련 퀴즈가 지정되지 않았으면 토픽의 개념 퀴즈로 연결한다
   const quizIds = (pattern.quizIds ?? []).filter((qid) => QUESTION_MAP[qid]);
   const topicQuizCount = ALGO_QUIZ[pattern.topicId]?.questions.length ?? 0;
@@ -69,13 +78,19 @@ function PatternContent({ pattern }: { pattern: AlgoPattern }) {
   const selectImpl = (i: number) => {
     setImplIndex(i);
     setPointIndex(0);
+    setTraceStep(0);
+    setFocus('point');
+  };
+  const selectPoint = (i: number) => {
+    setPointIndex(i);
+    setFocus('point');
   };
   // 코드 줄을 누르면 그 줄을 설명하는 핵심 해설로 이동한다
   const selectLine = (line: number) => {
     const i = impl.keyPoints.findIndex((k) => k.lines[language]?.includes(line));
-    if (i >= 0 && i !== pointIndex) {
+    if (i >= 0 && (i !== pointIndex || focus !== 'point')) {
       haptic('selection');
-      setPointIndex(i);
+      selectPoint(i);
     }
   };
   const complete = () => {
@@ -189,13 +204,27 @@ function PatternContent({ pattern }: { pattern: AlgoPattern }) {
         </View>
       </Card>
 
+      {trace && (
+        <AlgoTracePlayer
+          trace={trace}
+          code={impl.code[language]}
+          language={language}
+          params={pattern.example.signature.params}
+          step={traceStep}
+          onStep={(i) => {
+            setTraceStep(i);
+            setFocus('trace');
+          }}
+        />
+      )}
+
       <View style={{ gap: spacing.sm }}>
         <Text variant="captionStrong" color="textTertiary">
           핵심 해설 · 번호를 누르거나 코드 줄을 눌러 이동해요
         </Text>
         <View style={styles.points}>
           {impl.keyPoints.map((k, i) => (
-            <Chip key={i} label={`${i + 1} ${k.title}`} selected={pointIndex === i} onPress={() => setPointIndex(i)} tint={c.warning} />
+            <Chip key={i} label={`${i + 1} ${k.title}`} selected={pointIndex === i} onPress={() => selectPoint(i)} tint={c.warning} />
           ))}
         </View>
         {point && (
@@ -218,7 +247,7 @@ function PatternContent({ pattern }: { pattern: AlgoPattern }) {
                 size="sm"
                 variant="ghost"
                 disabled={pointIndex === 0}
-                onPress={() => setPointIndex(pointIndex - 1)}
+                onPress={() => selectPoint(pointIndex - 1)}
               />
               <Button
                 title="다음"
@@ -226,7 +255,7 @@ function PatternContent({ pattern }: { pattern: AlgoPattern }) {
                 size="sm"
                 variant="ghost"
                 disabled={pointIndex >= impl.keyPoints.length - 1}
-                onPress={() => setPointIndex(pointIndex + 1)}
+                onPress={() => selectPoint(pointIndex + 1)}
               />
             </View>
           </Card>

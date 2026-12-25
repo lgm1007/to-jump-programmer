@@ -25,16 +25,16 @@ public class DiscountService {
       correct: '싱글톤 빈의 필드를 여러 요청 스레드가 공유해, 동시 요청 시 다른 요청의 값이 섞일 수 있다',
       distractors: [
         {
-          text: '요청마다 `DiscountService`가 새로 생성되어 메모리가 낭비된다',
+          text: '요청마다 `DiscountService` 인스턴스가 새로 생성되어 힙 메모리가 낭비된다',
           why: '빈의 기본 스코프는 싱글톤이라 컨테이너에 인스턴스가 하나만 만들어지고, 모든 요청이 그 하나를 함께 씁니다.',
         },
         {
-          text: '`int` 필드를 초기화하지 않아 `NullPointerException`이 발생할 수 있다',
+          text: '`int` 필드를 생성자에서 초기화하지 않아 `NullPointerException`이 발생할 수 있다',
           why: '`int` 같은 기본형 필드는 자동으로 0으로 초기화되며 `null`이 될 수 없습니다.',
         },
         {
-          text: '`@Service` 빈의 기본 스코프는 `prototype`이라 상태를 가져도 안전하다',
-          why: '`@Service`를 포함한 빈의 기본 스코프는 `prototype`이 아니라 `singleton`입니다. 그래서 필드에 요청별 상태를 두면 위험합니다.',
+          text: '이전 호출의 할인액이 필드에 남아, 같은 사용자가 다시 호출하면 할인액이 누적된다',
+          why: '`discountAmount`는 `+=`가 아니라 `=`로 매번 덮어쓰므로 혼자 호출할 때는 값이 쌓이지 않습니다. 문제는 그 사이에 다른 요청 스레드가 같은 필드를 덮어쓸 때 생깁니다.',
         },
         {
           text: '`discountAmount`가 `final`이 아니라서 빈을 생성할 때 예외가 발생한다',
@@ -126,10 +126,10 @@ public int apply(int price, int rate) {
 주입 방식에는 생성자·setter·필드 주입이 있으며, **생성자 주입**을 권장하는 이유는 다음과 같습니다.
 - 필드를 \`final\`로 선언해 **불변**을 보장하고, 의존성 누락을 객체 생성 시점에 바로 알 수 있습니다.
 - 스프링 없이 \`new\`로 생성할 수 있어 **단위 테스트**가 쉽습니다.
-- 생성자 주입끼리 **순환 참조**가 있으면 애플리케이션 시작 시점에 실패해 바로 발견할 수 있습니다. (Spring Boot 2.6부터는 순환 참조 자체가 기본 금지)
+- 생성자 주입끼리 **순환 참조**(두 빈이 서로를 주입받는 구조)가 있으면 애플리케이션 시작 시점에 실패해 바로 발견할 수 있습니다. (Spring Boot 2.6부터는 순환 참조 자체가 기본 금지)
 - 생성자 파라미터가 많아지면 클래스의 책임이 과하다는 신호가 됩니다.
 
-생성자가 하나면 \`@Autowired\`를 생략할 수 있어, 실무에서는 Lombok의 \`@RequiredArgsConstructor\`와 함께 많이 씁니다.`,
+생성자가 하나면 \`@Autowired\`를 생략할 수 있어, 실무에서는 \`final\` 필드를 받는 생성자를 만들어 주는 Lombok(코드 생성 라이브러리)의 \`@RequiredArgsConstructor\`와 함께 많이 씁니다.`,
       keywords: [
         '제어의 역전',
         '스프링 컨테이너',
@@ -141,7 +141,9 @@ public int apply(int price, int rate) {
       followUps: [
         {
           question: '같은 타입의 빈이 여러 개면 어떻게 주입하나요?',
-          answer: '타입으로 찾은 후보가 여러 개면 `NoUniqueBeanDefinitionException`이 나므로 어느 빈을 쓸지 알려 줘야 합니다. 주로 쓰는 구현에 `@Primary`를 붙여 기본값으로 정하고, 다른 구현이 필요한 곳만 `@Qualifier("이름")`으로 지정하는 조합이 일반적이며, 둘이 함께 있으면 더 구체적인 `@Qualifier`가 우선합니다. 결제 수단처럼 모든 구현을 상황에 따라 골라 써야 한다면 `List<PaymentGateway>`나 `Map<String, PaymentGateway>`로 한꺼번에 주입받아 전략 패턴으로 선택합니다.',
+          answer: `타입으로 찾은 후보가 여러 개면 \`NoUniqueBeanDefinitionException\`이 나므로 어느 빈을 쓸지 알려 줘야 합니다. 주로 쓰는 구현에 \`@Primary\`를 붙여 기본값으로 정하고, 다른 구현이 필요한 곳만 \`@Qualifier("이름")\`으로 지정하는 조합이 일반적입니다. 둘이 함께 있으면 더 구체적인 \`@Qualifier\`가 우선합니다.
+
+결제 수단처럼 모든 구현을 상황에 따라 골라 써야 한다면 \`List<PaymentGateway>\`나 \`Map<String, PaymentGateway>\`로 한꺼번에 주입받습니다. 그리고 상황에 맞는 구현을 실행 중에 골라 쓰는 설계인 전략 패턴으로 선택합니다.`,
           followUps: [
             {
               question: '`Map<String, PaymentGateway>`로 주입받으면 키에는 무엇이 들어가나요?',
@@ -151,7 +153,9 @@ public int apply(int price, int rate) {
         },
         {
           question: '빈 생명주기 콜백(@PostConstruct, @PreDestroy)은 언제 호출되나요?',
-          answer: '`@PostConstruct`는 빈이 생성되고 의존성 주입까지 끝난 직후 한 번 호출되고, `@PreDestroy`는 애플리케이션이 정상 종료되며 컨테이너가 닫힐 때 싱글톤 빈에 대해 호출됩니다. 주의할 점은 `@PostConstruct`가 AOP 프록시가 씌워지기 **전**의 원본 객체에서 실행되어, 그 빈 자신의 `@Transactional`·`@Async` 같은 부가 기능이 적용되지 않는다는 것입니다. 그래서 트랜잭션이 필요한 초기 작업(초기 데이터 적재 등)은 다른 빈의 트랜잭션 메서드로 분리해 호출하거나, 애플리케이션이 완전히 준비된 뒤 실행되는 `ApplicationReadyEvent` 리스너로 옮깁니다.',
+          answer: `\`@PostConstruct\`는 빈이 생성되고 의존성 주입까지 끝난 직후 한 번 호출됩니다. \`@PreDestroy\`는 애플리케이션이 정상 종료되며 컨테이너가 닫힐 때 싱글톤 빈에 대해 호출됩니다.
+
+주의할 점은 \`@PostConstruct\`가 AOP 프록시(부가 기능을 끼워 넣는 대리 객체)가 씌워지기 **전**의 원본 객체에서 실행된다는 것입니다. 이때는 그 빈 자신의 \`@Transactional\`·\`@Async\` 같은 부가 기능이 적용되지 않습니다. 그래서 트랜잭션이 필요한 초기 작업(초기 데이터 적재 등)은 다른 빈의 트랜잭션 메서드로 분리해 호출하거나, 애플리케이션이 완전히 준비된 뒤 실행되는 \`ApplicationReadyEvent\` 리스너로 옮깁니다.`,
         },
         {
           question: '싱글톤 외에 어떤 빈 스코프가 있고, 언제 사용하나요?',

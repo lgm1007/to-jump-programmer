@@ -508,6 +508,141 @@ int solution(vector<int> weights, int trips) {
           },
         },
       ],
+      trace: {
+        input: [[2, 1, 3, 2, 1, 3], 3],
+        output: 5,
+        regions: {
+          init: { python: [2, 3], javascript: [5, 6], java: [6, 7], kotlin: [6, 7], cpp: [24, 25] },
+          count: {
+            python: [5, 17, 18, 19, 20, 21],
+            javascript: [9, 23, 24, 25, 26, 28],
+            java: [10, 24, 25, 26, 27, 29],
+            kotlin: [10, 24, 25, 26, 27, 29],
+            cpp: [10, 11, 12, 13, 15, 28],
+          },
+          'cut-hi': { python: [6, 7], javascript: [10, 11], java: [11, 12], kotlin: [11, 12], cpp: [29, 30] },
+          'raise-lo': { python: [6, 9], javascript: [10, 13], java: [11, 14], kotlin: [11, 14], cpp: [29, 32] },
+          return: { python: [4, 10], javascript: [8, 16], java: [9, 17], kotlin: [9, 17], cpp: [27, 35] },
+        },
+        views: [
+          {
+            id: 'weights',
+            type: 'array',
+            label: 'weights (칸 아래는 몇 번째 운항인지)',
+            values: [2, 1, 3, 2, 1, 3],
+            keys: ['–', '–', '–', '–', '–', '–'],
+          },
+          {
+            id: 'range',
+            type: 'array',
+            label: '운항 횟수 (칸 아래는 적재 한도)',
+            values: ['?', '?', '?', '?', '?', '?', '?', '?', '?', '?'],
+            keys: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+          },
+          { id: 'vars', type: 'vars', values: { trips: 3, '운항 횟수': '?' } },
+        ],
+        steps: [
+          {
+            at: 'init',
+            text: '한도가 가장 무거운 차량 3보다 작으면 그 차량을 못 싣습니다. 무게 합 12면 한 번에 끝납니다. 답은 3부터 12 사이입니다.',
+            state: {
+              range: { values: ['?', '?', '?', '?', '?', '?', '?', '?', '?', '?'], pointers: { lo: 0, hi: 9 } },
+              vars: { values: { trips: 3, '운항 횟수': '?' } },
+            },
+          },
+          {
+            at: 'count',
+            text: '`mid = 7` 을 한도로 두고 앞에서부터 싣습니다. 2 + 1 + 3 = 6에 다음 2를 더하면 7을 넘어 새 운항이 됩니다. 모두 2번입니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '1회', '2회', '2회', '2회'] },
+              range: {
+                values: ['?', '?', '?', '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 4, hi: 9 },
+                mark: { primary: [4] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 2 }, mark: { success: ['운항 횟수'] } },
+            },
+          },
+          {
+            at: 'cut-hi',
+            text: '2번은 3번 이하라 한도 7은 가능합니다. 7이 최솟값일 수도 있으니 남겨 두고 `hi = mid = 7` 로 좁힙니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '1회', '2회', '2회', '2회'] },
+              range: {
+                values: ['?', '?', '?', '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 4, hi: 4 },
+                mark: { warning: [4], muted: [5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 2 } },
+            },
+          },
+          {
+            at: 'count',
+            text: '`mid = 5` 로 줄여 봅니다. (2, 1) · (3, 2) · (1, 3)으로 나뉘어 3번 운항합니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '2회', '2회', '3회', '3회'] },
+              range: {
+                values: ['?', '?', 3, '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 2, hi: 4 },
+                mark: { primary: [2], warning: [4], muted: [5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 3 }, mark: { success: ['운항 횟수'] } },
+            },
+          },
+          {
+            at: 'cut-hi',
+            text: '딱 3번이라 한도 5도 가능합니다. 더 작은 한도가 있는지 보려고 `hi = mid = 5` 로 좁힙니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '2회', '2회', '3회', '3회'] },
+              range: {
+                values: ['?', '?', 3, '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 2, hi: 2 },
+                mark: { warning: [2], muted: [3, 4, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 3 } },
+            },
+          },
+          {
+            at: 'count',
+            text: '`mid = 4` 에서는 3과 2를 함께 못 싣습니다. (2, 1) · (3) · (2, 1) · (3)으로 나뉘어 4번이 필요합니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '2회', '3회', '3회', '4회'] },
+              range: {
+                values: ['?', 4, 3, '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 1, hi: 2 },
+                mark: { primary: [1], warning: [2], muted: [3, 4, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 4 }, mark: { danger: ['운항 횟수'] } },
+            },
+          },
+          {
+            at: 'raise-lo',
+            text: '4번은 3번을 넘어 불가능합니다. 한도를 더 줄여도 횟수는 줄지 않으므로 4 이하를 버리고 `lo = mid + 1 = 5` 로 갑니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '2회', '3회', '3회', '4회'] },
+              range: {
+                values: ['?', 4, 3, '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 2, mid: 1, hi: 2 },
+                mark: { warning: [2], muted: [0, 1, 3, 4, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 4 } },
+            },
+          },
+          {
+            at: 'return',
+            text: '`lo == hi` 가 되어 반복이 끝납니다. 남은 한도 **5**가 3번 안에 옮길 수 있는 가장 작은 값입니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '2회', '2회', '3회', '3회'] },
+              range: {
+                values: ['?', 4, 3, '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 2, hi: 2 },
+                mark: { success: [2], muted: [0, 1, 3, 4, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 3 } },
+            },
+          },
+        ],
+      },
     },
     {
       title: '닫힌 구간 [lo, hi] + 정답 변수',
@@ -778,6 +913,145 @@ int solution(vector<int> weights, int trips) {
           },
         },
       ],
+      trace: {
+        input: [[2, 1, 3, 2, 1, 3], 3],
+        output: 5,
+        regions: {
+          init: { python: [2, 3, 4], javascript: [5, 6, 8], java: [6, 7, 9], kotlin: [6, 7, 9], cpp: [24, 25, 27] },
+          count: {
+            python: [6, 19, 20, 21, 22, 23],
+            javascript: [10, 25, 26, 27, 28, 30],
+            java: [11, 26, 27, 28, 29, 31],
+            kotlin: [11, 26, 27, 28, 29, 31],
+            cpp: [10, 11, 12, 13, 15, 29],
+          },
+          record: { python: [7, 8, 9], javascript: [11, 12, 13], java: [12, 13, 14], kotlin: [12, 13, 14], cpp: [30, 31, 32] },
+          'raise-lo': { python: [7, 11], javascript: [11, 15], java: [12, 16], kotlin: [12, 16], cpp: [30, 34] },
+          return: { python: [5, 12], javascript: [9, 18], java: [10, 19], kotlin: [10, 19], cpp: [28, 37] },
+        },
+        views: [
+          {
+            id: 'weights',
+            type: 'array',
+            label: 'weights (칸 아래는 몇 번째 운항인지)',
+            values: [2, 1, 3, 2, 1, 3],
+            keys: ['–', '–', '–', '–', '–', '–'],
+          },
+          {
+            id: 'range',
+            type: 'array',
+            label: '운항 횟수 (칸 아래는 적재 한도)',
+            values: ['?', '?', '?', '?', '?', '?', '?', '?', '?', '?'],
+            keys: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+          },
+          { id: 'vars', type: 'vars', values: { trips: 3, '운항 횟수': '?', answer: '?' } },
+        ],
+        steps: [
+          {
+            at: 'init',
+            text: '답의 범위는 가장 무거운 차량 3부터 무게 합 12까지입니다. 12면 한 번에 실어 항상 가능하므로 `answer` 의 초깃값으로 둡니다.',
+            state: {
+              range: {
+                values: ['?', '?', '?', '?', '?', '?', '?', '?', '?', '?'],
+                pointers: { lo: 0, hi: 9 },
+                mark: { warning: [9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': '?', answer: 12 } },
+            },
+          },
+          {
+            at: 'count',
+            text: '`mid = 7` 을 한도로 두고 앞에서부터 싣습니다. (2, 1, 3) · (2, 1, 3)으로 나뉘어 2번이면 됩니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '1회', '2회', '2회', '2회'] },
+              range: {
+                values: ['?', '?', '?', '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 4, hi: 9 },
+                mark: { primary: [4], warning: [9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 2, answer: 12 }, mark: { success: ['운항 횟수'] } },
+            },
+          },
+          {
+            at: 'record',
+            text: '2번은 3번 이하라 가능합니다. `answer = 7` 로 기록했으니 7은 다시 볼 필요가 없어 `hi = mid - 1 = 6` 으로 옮깁니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '1회', '2회', '2회', '2회'] },
+              range: {
+                values: ['?', '?', '?', '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 4, hi: 3 },
+                mark: { warning: [4], muted: [5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 2, answer: 7 }, mark: { warning: ['answer'] } },
+            },
+          },
+          {
+            at: 'count',
+            text: '`mid = 4` 에서는 3과 2를 함께 못 싣습니다. (2, 1) · (3) · (2, 1) · (3)으로 4번이 필요합니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '2회', '3회', '3회', '4회'] },
+              range: {
+                values: ['?', 4, '?', '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 1, hi: 3 },
+                mark: { primary: [1], warning: [4], muted: [5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 4, answer: 7 }, mark: { danger: ['운항 횟수'] } },
+            },
+          },
+          {
+            at: 'raise-lo',
+            text: '4번은 3번을 넘어 불가능합니다. 4 이하는 모두 불가능하므로 `lo = mid + 1 = 5` 로 옮기고, `answer` 는 7로 둡니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '2회', '3회', '3회', '4회'] },
+              range: {
+                values: ['?', 4, '?', '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 2, mid: 1, hi: 3 },
+                mark: { warning: [4], muted: [0, 1, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 4, answer: 7 } },
+            },
+          },
+          {
+            at: 'count',
+            text: '`mid = 5` 에서는 (2, 1) · (3, 2) · (1, 3)으로 나뉘어 딱 3번입니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '2회', '2회', '3회', '3회'] },
+              range: {
+                values: ['?', 4, 3, '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 2, mid: 2, hi: 3 },
+                mark: { primary: [2], warning: [4], muted: [0, 1, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 3, answer: 7 }, mark: { success: ['운항 횟수'] } },
+            },
+          },
+          {
+            at: 'record',
+            text: '더 작은 한도도 가능했으니 `answer` 를 5로 바꾸고 `hi = 4` 로 옮깁니다. 한도 6은 5보다 크므로 확인하지 않아도 됩니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '2회', '2회', '3회', '3회'] },
+              range: {
+                values: ['?', 4, 3, '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 2, mid: 2, hi: 1 },
+                mark: { warning: [2], muted: [0, 1, 3, 4, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 3, answer: 5 }, mark: { warning: ['answer'] } },
+            },
+          },
+          {
+            at: 'return',
+            text: '`lo = 5` 가 `hi = 4` 를 넘어 반복이 끝납니다. 마지막으로 기록한 한도 **5**를 돌려줍니다.',
+            state: {
+              weights: { keys: ['1회', '1회', '2회', '2회', '3회', '3회'] },
+              range: {
+                values: ['?', 4, 3, '?', 2, '?', '?', '?', '?', '?'],
+                pointers: { lo: 2, hi: 1 },
+                mark: { success: [2], muted: [0, 1, 3, 4, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { trips: 3, '운항 횟수': 3, answer: 5 }, mark: { success: ['answer'] } },
+            },
+          },
+        ],
+      },
     },
   ],
   pitfalls: [

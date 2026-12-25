@@ -395,15 +395,15 @@ if (userRepository.existsByEmail(request.email())) {
             correct: true,
           },
           {
-            text: '필드 주입(`@Autowired`)을 사용해 테스트하기 어렵다',
+            text: '필드 주입(`@Autowired`)이라 테스트하기 어렵다',
             correct: false,
           },
           {
-            text: '엔티티를 그대로 응답해 비밀번호까지 노출된다',
+            text: '`User` 엔티티를 그대로 응답해 비밀번호까지 노출된다',
             correct: true,
           },
           {
-            text: '사용자 입력을 SQL 문자열에 이어 붙여 SQL Injection에 취약하다',
+            text: '`@Valid`가 빠져 빈 비밀번호로도 가입된다',
             correct: false,
           },
           {
@@ -411,7 +411,7 @@ if (userRepository.existsByEmail(request.email())) {
             correct: true,
           },
           {
-            text: '트랜잭션 안에서 외부 메일 API를 호출한다',
+            text: '`@Transactional`이 없어 저장이 커밋되지 않는다',
             correct: false,
           },
         ],

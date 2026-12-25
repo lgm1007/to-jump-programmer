@@ -25,6 +25,7 @@ import { REVIEW_FRAMEWORKS } from '../src/content/review/frameworks';
 import type {
   AlgoPattern,
   AlgoTopicContent,
+  AlgoTrace,
   CaseFix,
   CaseGuide,
   CodeSnippet,
@@ -46,6 +47,8 @@ import type {
 } from '../src/content/types';
 import { correctChoiceText } from '../src/features/progress/choices';
 import { parseDiagram, validateDiagram, type Diagram } from '../src/lib/diagram';
+import { READABILITY, READABILITY_LABEL, readabilityIssues, type ReadabilityKind } from '../src/lib/readability';
+import { validateTrace } from '../src/lib/trace';
 import { isOutputLanguage, OUTPUT_LANGUAGES, resolveQuestionVariant } from '../src/features/progress/code-variant';
 import { formatValue, resultsMatch } from './lib/harness/compare';
 import { buildCppProgram, mapCppErrors } from './lib/harness/cpp-harness';
@@ -150,11 +153,18 @@ function checkDiagram(source: string, where: string, field: string) {
   const label = parsed.ok ? ` (${(parsed.diagram as Diagram).type}${parsed.diagram.title ? ` · ${parsed.diagram.title}` : ''})` : '';
   for (const p of problems) (p.level === 'error' ? err : warn)(where, `${field}: 다이어그램${label} — ${p.message}`);
   diagramCount++;
+  if (parsed.ok && parsed.diagram.walk?.length) walkCount++;
 }
 let diagramCount = 0;
+let walkCount = 0;
+
+/** 읽기 쉬운 글 점검(src/lib/readability.ts) 건수 — 목록은 길어서 요약만 보여 주고, 자세한 위치는 scripts/readability.ts 가 알려 준다 */
+const readability: Partial<Record<ReadabilityKind, number>> = {};
 
 function checkRich(text: unknown, where: string, field: string, min = 1) {
   if (!nonEmpty(text, where, field, min)) return;
+  // 퀴즈 지문(prompt)은 한 문장으로 판단하는 진술이 많아 글 점검에서 뺀다 (scripts/readability.ts 와 같은 범위)
+  if (field !== 'prompt') for (const issue of readabilityIssues(text)) readability[issue.kind] = (readability[issue.kind] ?? 0) + 1;
   const lines = text.split('\n');
   let inCode = false;
   let paragraph: string[] = [];
@@ -1338,6 +1348,38 @@ function checkKeyPointLines(lines: Record<SolveLanguage, number[]> | undefined, 
   }
 }
 
+/** 동작 따라가기 — 구조 · 한도(src/lib/trace.ts)와 입력 · 출력이 예제 문제의 타입에 맞는지. 실제 실행은 runAll 이 이 입력을 테스트에 더해서 한다 */
+function checkTrace(trace: AlgoTrace, code: Record<SolveLanguage, string> | undefined, sig: Signature | undefined, iw: string): boolean {
+  const w = `${iw} trace`;
+  let ok = true;
+  for (const p of validateTrace(trace, code)) {
+    if (p.level === 'error') {
+      err(w, p.message);
+      ok = false;
+    } else warn(w, p.message);
+  }
+  if (sig && Array.isArray(trace?.input)) {
+    if (trace.input.length !== sig.params.length) {
+      err(w, `input 개수가 매개변수 개수(${sig.params.length})와 다릅니다`);
+      ok = false;
+    } else {
+      trace.input.forEach((v, j) => {
+        if (!matchesType(v, sig.params[j].type)) {
+          err(w, `input 의 ${sig.params[j].name} 이 타입 ${sig.params[j].type} 와 맞지 않습니다: ${formatValue(v, 80)}`);
+          ok = false;
+        }
+      });
+    }
+    if (!matchesType(trace.output, sig.returns)) {
+      err(w, `output 이 반환 타입 ${sig.returns} 와 맞지 않습니다: ${formatValue(trace.output, 80)}`);
+      ok = false;
+    }
+  }
+  if (ok) traceCount++;
+  return ok;
+}
+let traceCount = 0;
+
 function checkPatternStructure(p: AlgoPattern, file: string, quizIds: Set<string>, orders: Map<string, Set<number>>): boolean {
   const w = `pattern/${p?.id}`;
   checkId(p.id, w);
@@ -1384,6 +1426,7 @@ function checkPatternStructure(p: AlgoPattern, file: string, quizIds: Set<string
       checkRich(k.explanation, kw, 'explanation', 20);
       if (im.code) checkKeyPointLines(k.lines, im.code, kw);
     });
+    if (im.trace !== undefined && !checkTrace(im.trace, im.code, ex?.signature, iw)) ok = false;
   });
   const titles = impls.map((im) => im.title);
   if (new Set(titles).size !== titles.length) err(w, '구현 예제 title 이 겹칩니다');
@@ -1417,7 +1460,7 @@ async function validateAlgoPatterns() {
   }
   const perTopic = ALGO_TOPICS.map((t) => `${t.id} ${patterns.filter((p) => p.topicId === t.id).length}`).join(' · ');
   const impls = patterns.reduce((n, p) => n + p.implementations.length, 0);
-  console.log(`  patterns: ${files.length}개 (구조 검증 통과 ${patterns.length}개, 구현 예제 ${impls}개)\n    ${perTopic}`);
+  console.log(`  patterns: ${files.length}개 (구조 검증 통과 ${patterns.length}개, 구현 예제 ${impls}개 · 동작 따라가기 ${traceCount}개)\n    ${perTopic}`);
   if (QUICK || !checkKotlinc('patterns')) return;
   await runAll(
     patterns.flatMap((p) =>
@@ -1426,7 +1469,8 @@ async function validateAlgoPatterns() {
         code: im.code,
         signature: p.example.signature,
         examples: p.example.examples,
-        tests: p.example.tests,
+        // 동작 따라가기의 입력도 실제로 실행해, 그림이 보여 주는 결과가 코드의 결과와 같은지 확인한다
+        tests: im.trace ? [...p.example.tests, { input: im.trace.input, output: im.trace.output }] : p.example.tests,
         compare: p.example.compare,
       })),
     ),
@@ -1451,7 +1495,7 @@ async function main() {
   console.log('콘텐츠 검증 시작\n');
   if (SECTIONS.has('cs')) {
     await validateCs();
-    console.log(`  다이어그램: ${diagramCount}개`);
+    console.log(`  다이어그램: ${diagramCount}개 (단계별 따라가기 ${walkCount}개)`);
   }
   if (SECTIONS.has('algo-quiz')) await validateAlgoQuiz();
   if (SECTIONS.has('review')) await validateReview();
@@ -1462,6 +1506,12 @@ async function main() {
     await runOutputs();
   }
 
+  const hard = (Object.keys(READABILITY_LABEL) as ReadabilityKind[]).filter((k) => readability[k]);
+  if (hard.length) {
+    console.log(
+      `  읽기 쉬운 글: ${hard.map((k) => `${READABILITY_LABEL[k]} ${readability[k]}`).join(' · ')} (문장 ${READABILITY.sentence}자 · 문단 ${READABILITY.paragraph}자 기준) — 위치는 npx tsx scripts/readability.ts --only <id>`,
+    );
+  }
   console.log('');
   if (warnings.length) {
     console.log(`경고 ${warnings.length}건`);

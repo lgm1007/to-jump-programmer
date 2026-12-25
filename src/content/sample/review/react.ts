@@ -431,7 +431,7 @@ const sorted = useMemo(
           category: 'error-handling',
           severity: 'major',
           title: '로딩 · 실패 상태가 없고 에러 응답을 상품 목록으로 처리함',
-          description: `- \`fetch\`는 503 같은 에러 응답에서도 reject하지 않습니다. \`res.ok\`를 확인하지 않아 에러 응답 body(예: \`{ "message": "..." }\`)가 \`products\`에 들어가고, 정렬 effect의 \`[...products]\`에서 에러가 나 Error Boundary가 없으면 화면 전체가 사라집니다.
+          description: `- \`fetch\`는 503 같은 에러 응답에서도 reject하지 않습니다. \`res.ok\`를 확인하지 않아 에러 응답 body(예: \`{ "message": "..." }\`)가 \`products\`에 들어갑니다. 그러면 정렬 effect의 \`[...products]\`에서 에러가 나고, Error Boundary가 없으면 화면 전체가 사라집니다.
 - \`catch\`가 없어 네트워크 오류는 처리되지 않은 Promise 거부로 끝나고, 사용자는 아무 안내도 받지 못합니다.
 - 조회 중 표시가 없어 결과가 없는 것인지 아직 불러오는 중인지 구분할 수 없습니다.`,
           suggestion: `\`res.ok\`를 확인해 실패를 throw하고, 로딩 · 에러 상태를 화면에 표현합니다. TanStack Query를 쓰면 \`isPending\` · \`isError\` · \`refetch\`를 그대로 활용할 수 있습니다.
@@ -449,11 +449,11 @@ if (!res.ok) throw new Error(\`상품 검색 실패 (\${res.status})\`);
             correct: true,
           },
           {
-            text: '정렬할 때 원본 `products` 배열을 직접 변경한다',
+            text: '`sort()`가 원본 `products` 배열을 직접 바꿔 state 불변성을 어긴다',
             correct: false,
           },
           {
-            text: '정렬 결과를 별도 state로 두고 `useEffect`로 동기화해 렌더링이 한 번 더 일어난다',
+            text: '정렬 결과를 별도 state와 `useEffect`로 동기화해 렌더링이 한 번 더 일어난다',
             correct: true,
           },
           {
@@ -461,7 +461,7 @@ if (!res.ok) throw new Error(\`상품 검색 실패 (\${res.status})\`);
             correct: true,
           },
           {
-            text: '검색어 입력창과 정렬 선택에 레이블이 연결되어 있지 않다',
+            text: '검색어 입력창과 정렬 선택에 레이블이 연결되지 않아 스크린 리더가 이름을 읽지 못한다',
             correct: false,
           },
           {

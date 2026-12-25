@@ -92,7 +92,7 @@ const content: CsCategoryContent = {
       answer: `DNS 조회와 TCP·TLS 연결을 거쳐 HTML 응답이 오면, 브라우저는 다음 순서로 화면을 그립니다. 이 흐름을 **중요 렌더링 경로(Critical Rendering Path)**라고 합니다.
 
 1. **DOM 생성**: HTML을 파싱해 DOM 트리를 만듭니다. 속성 없는 일반 스크립트를 만나면 파싱을 멈추고 내려받아 실행합니다.
-2. **CSSOM 생성**: CSS를 파싱해 CSSOM을 만듭니다. CSS는 렌더링 차단 리소스라 CSSOM이 준비돼야 그릴 수 있습니다.
+2. **CSSOM 생성**: CSS를 파싱해 스타일 규칙 트리인 CSSOM(CSS Object Model)을 만듭니다. CSS는 렌더링 차단 리소스라 CSSOM이 준비돼야 그릴 수 있습니다.
 3. **렌더 트리**: DOM과 CSSOM을 합쳐 실제로 보이는 노드만 모읍니다. \`display: none\`인 요소는 빠집니다.
 4. **레이아웃**: 각 노드의 크기와 위치를 계산합니다.
 5. **페인트**: 글자·색·이미지·그림자 등을 그리는 명령을 레이어별로 만듭니다.
@@ -124,7 +124,9 @@ const content: CsCategoryContent = {
         },
         {
           question: 'DNS 조회부터 HTML 응답을 받기까지 네트워크 구간에서는 어떤 일이 일어나나요?',
-          answer: '먼저 브라우저·OS의 DNS 캐시를 확인하고, 없으면 DNS 리졸버가 루트 → TLD → 권한 있는 네임서버 순으로 물어 IP 주소를 얻습니다. 그 IP로 TCP 3-way 핸드셰이크를 하고, HTTPS라면 TLS 핸드셰이크로 서버 인증서를 검증하고 암호화 키를 합의합니다. 그다음 HTTP 요청을 보내 서버가 HTML의 첫 바이트를 돌려줄 때까지, 이 구간을 모두 합친 것이 TTFB입니다. HTTP/3는 TCP 대신 UDP 기반의 QUIC을 써서 연결 수립과 TLS 협상을 한 번의 왕복으로 합칩니다.',
+          answer: `먼저 브라우저·OS의 DNS 캐시를 확인하고, 없으면 DNS 리졸버(대신 조회해 주는 서버)가 루트 → TLD(\`.com\` 같은 최상위 도메인) → 권한 있는 네임서버 순으로 물어 IP 주소를 얻습니다. 그 IP로 TCP 3-way 핸드셰이크를 하고, HTTPS라면 TLS 핸드셰이크로 서버 인증서를 검증하고 암호화 키를 합의합니다. 그다음 HTTP 요청을 보내 서버가 HTML의 첫 바이트를 돌려줄 때까지, 이 구간을 모두 합친 것이 TTFB(Time To First Byte)입니다.
+
+HTTP/3는 TCP 대신 UDP 기반의 전송 프로토콜인 QUIC을 써서 연결 수립과 TLS 협상을 한 번의 왕복으로 합칩니다.`,
         },
       ],
     },

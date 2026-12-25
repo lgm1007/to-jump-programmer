@@ -57,7 +57,7 @@ const content: AlgoTopicContent = {
       categoryId: 'shortest-path',
       type: 'ox',
       difficulty: 1,
-      prompt: '다익스트라 알고리즘은 음수 가중치 간선이 있어도 항상 올바른 최단 거리를 구한다.',
+      prompt: '다익스트라 알고리즘은 음수 가중치 간선이 있는 그래프에서도 올바른 최단 거리를 보장한다.',
       answer: false,
       explanation: `다익스트라는 '우선순위 큐에서 꺼낸 정점의 거리는 더 이상 줄지 않는다'는 가정 위에서 동작합니다. 음수 간선이 있으면 이미 확정한 정점의 거리가 나중에 더 줄어들 수 있어 이 가정이 깨집니다.
 

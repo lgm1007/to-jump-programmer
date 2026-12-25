@@ -9,18 +9,18 @@ const content: CsCategoryContent = {
       type: 'mcq',
       difficulty: 1,
       prompt: 'Node.js의 실행 모델에 대한 설명으로 옳은 것은?',
-      correct: 'JS는 메인 스레드에서 실행되고, 파일 I/O·`dns.lookup`·일부 `crypto` 작업은 libuv 스레드 풀에서 처리된다',
+      correct: 'JS는 메인 스레드에서 실행되고, 파일 I/O 등 일부 작업만 libuv 스레드 풀이 처리한다',
       distractors: [
         {
-          text: '요청마다 새 스레드를 만들어 JavaScript 코드를 병렬로 실행한다',
-          why: '요청마다 스레드를 배정하는 것은 Tomcat 같은 스레드 기반 서버의 모델입니다. Node.js는 모든 요청의 JS 코드를 메인 스레드 하나에서 번갈아 실행합니다.',
+          text: 'Java 서블릿처럼 요청마다 스레드를 하나씩 배정해 JavaScript 코드를 병렬로 실행한다',
+          why: '요청마다 스레드를 배정하는 것은 서블릿(Java의 웹 요청 처리 표준 API)을 실행하는 Tomcat 같은 스레드 기반 서버의 모델입니다. Node.js는 모든 요청의 JS 코드를 메인 스레드 하나에서 번갈아 실행합니다.',
         },
         {
           text: '네트워크 소켓 I/O도 libuv 스레드 풀(기본 4개)에서 처리하므로 동시 연결이 4개로 제한된다',
           why: '네트워크 I/O는 스레드 풀이 아니라 OS의 비동기 I/O 기능(epoll, kqueue 등)으로 처리하므로, 동시 연결 수가 스레드 수에 묶이지 않습니다.',
         },
         {
-          text: '`async` 함수로 작성하면 내부의 동기 연산도 별도 스레드에서 실행된다',
+          text: '`async` 함수로 작성하면 내부의 동기 연산도 libuv 스레드 풀로 넘어가 따로 실행된다',
           why: '`async`는 함수가 Promise를 반환하게 할 뿐입니다. 안의 동기 연산은 여전히 메인 스레드에서 실행되어 이벤트 루프를 막습니다.',
         },
         {
@@ -71,10 +71,10 @@ const content: CsCategoryContent = {
       question: 'Node.js는 싱글 스레드인데 어떻게 많은 요청을 동시에 처리하나요?',
       answer: `JavaScript 코드는 메인 스레드 하나에서 실행되지만, **I/O는 논블로킹으로 처리해 기다리는 동안 다른 요청을 처리**하기 때문입니다.
 
-- 네트워크 I/O는 OS의 비동기 I/O 기능(epoll, kqueue 등)에 맡기고, 파일 I/O나 일부 crypto 작업은 **libuv 스레드 풀**(기본 4개)이 처리합니다.
+- 네트워크 I/O는 OS의 비동기 I/O 기능(epoll, kqueue 등)에 맡깁니다. 파일 I/O나 일부 crypto 작업은 Node.js의 비동기 I/O 라이브러리인 **libuv의 스레드 풀**(기본 4개)이 처리합니다.
 - 작업이 끝나면 콜백이 큐에 들어가고, **이벤트 루프**가 콜 스택이 비었을 때 하나씩 실행합니다.
 
-그래서 DB 조회나 외부 API 호출처럼 대기 시간이 대부분인 **I/O 바운드 API 서버**에 잘 맞습니다. 반대로 CPU를 오래 쓰는 동기 연산은 이벤트 루프를 막아 모든 요청을 지연시키므로, 워커 스레드나 별도 작업 큐로 분리해야 합니다.`,
+그래서 DB 조회나 외부 API 호출처럼 대기 시간이 대부분인 **I/O 바운드 API 서버**에 잘 맞습니다. 반대로 CPU를 오래 쓰는 동기 연산은 이벤트 루프를 막아 모든 요청을 지연시키므로, 워커 스레드나 별도 작업 큐(작업을 쌓아 두면 다른 프로세스가 꺼내 처리하는 구조)로 분리해야 합니다.`,
       keywords: [
         '이벤트 루프',
         '논블로킹 I/O',
@@ -85,7 +85,7 @@ const content: CsCategoryContent = {
       followUps: [
         {
           question: 'libuv 스레드 풀은 어떤 작업에 사용되나요?',
-          answer: '운영체제 차원에서 논블로킹으로 처리하기 어렵거나 CPU를 오래 쓰는 작업에 씁니다. 대표적으로 `fs`의 비동기 API, `dns.lookup`, `crypto.pbkdf2` · `crypto.scrypt` 같은 비동기 crypto, `zlib`의 비동기 압축이 있습니다. 네트워크 소켓은 epoll · kqueue로 준비 여부를 감시할 수 있어 풀을 쓰지 않습니다. 주의할 점은 이 작업들이 기본 4개 스레드를 함께 나눠 쓴다는 것으로, 해시 계산이 몰리면 상관없어 보이는 파일 읽기까지 대기열에서 기다리게 됩니다.',
+          answer: '운영체제 차원에서 논블로킹으로 처리하기 어렵거나 CPU를 오래 쓰는 작업에 씁니다. 대표적으로 `fs`의 비동기 API, `dns.lookup`, `crypto.pbkdf2` · `crypto.scrypt`(비밀번호 해시 함수) 같은 비동기 crypto, `zlib`의 비동기 압축이 있습니다. 네트워크 소켓은 epoll · kqueue로 준비 여부를 감시할 수 있어 풀을 쓰지 않습니다. 주의할 점은 이 작업들이 기본 4개 스레드를 함께 나눠 쓴다는 것으로, 해시 계산이 몰리면 상관없어 보이는 파일 읽기까지 대기열에서 기다리게 됩니다.',
           followUps: [
             {
               question: '`dns.lookup`이 스레드 풀을 쓴다는 점이 실무에서 왜 문제가 되나요?',
@@ -95,11 +95,11 @@ const content: CsCategoryContent = {
         },
         {
           question: '운영 중에 이벤트 루프가 막히고 있는지는 어떻게 확인하나요?',
-          answer: '이벤트 루프 지연(event loop lag)을 지표로 봅니다. `perf_hooks.monitorEventLoopDelay()`로 지연 분포를, `performance.eventLoopUtilization()`으로 루프가 쉬지 않고 일한 비율을 수집해 p99 지연에 알림을 겁니다. 특정 API만이 아니라 모든 API의 응답 시간이 함께 튀고, 코어 하나만 CPU 100%에 붙어 있다면 블로킹을 의심합니다.',
+          answer: '이벤트 루프 지연(event loop lag, 콜백이 제때 실행되지 못하고 밀린 시간)을 지표로 봅니다. `perf_hooks.monitorEventLoopDelay()`로 지연 분포를, `performance.eventLoopUtilization()`으로 루프가 쉬지 않고 일한 비율을 수집합니다. 그리고 p99 지연(측정값의 99%가 이보다 짧은 값)에 알림을 겁니다. 특정 API만이 아니라 모든 API의 응답 시간이 함께 튀고, 코어 하나만 CPU 100%에 붙어 있다면 블로킹을 의심합니다.',
           followUps: [
             {
               question: '루프를 막는 함수는 어떻게 찾아내나요?',
-              answer: '`node --cpu-prof`로 CPU 프로파일을 남기거나 `--inspect`로 DevTools를 붙여 플레임 그래프를 봅니다. 메인 스레드에서 폭이 넓게 이어지는 동기 호출이 범인으로, 큰 `JSON.parse`, 백트래킹이 심한 정규식, Sync API 호출이 자주 나옵니다.',
+              answer: '`node --cpu-prof`로 CPU 프로파일을 남기거나 `--inspect`로 DevTools를 붙여 플레임 그래프(함수 호출별 CPU 시간을 막대로 쌓은 그림)를 봅니다. 메인 스레드에서 폭이 넓게 이어지는 동기 호출이 범인으로, 큰 `JSON.parse`, 백트래킹(실패하면 되돌아가 다시 맞춰 보는 동작)이 심한 정규식, Sync API 호출이 자주 나옵니다.',
             },
           ],
         },
