@@ -933,6 +933,179 @@ int solution(int n, vector<vector<int>> prerequisites) {
           },
         },
       ],
+      trace: {
+        input: [5, [[1, 3], [2, 3], [3, 4], [2, 5]]],
+        output: 3,
+        regions: {
+          indegree: { python: [6, 8, 9], javascript: [3, 5, 6], java: [9, 11, 12], kotlin: [4, 6, 7], cpp: [8, 10, 11] },
+          seed: { python: [12], javascript: [11, 12], java: [17, 18], kotlin: [12, 13], cpp: [16, 17] },
+          semester: { python: [16, 17], javascript: [18, 19, 20], java: [23, 24, 25], kotlin: [18, 19, 20], cpp: [22, 23, 24] },
+          take: { python: [18, 19], javascript: [21, 22], java: [26, 27], kotlin: [21, 22], cpp: [25, 26, 27] },
+          decrease: { python: [20, 21], javascript: [23, 24], java: [28, 29], kotlin: [23, 24], cpp: [28, 29] },
+          ready: { python: [21, 22, 23], javascript: [24, 25], java: [29, 30], kotlin: [24, 25], cpp: [29, 30] },
+          answer: { python: [25], javascript: [30], java: [35], kotlin: [30], cpp: [35] },
+        },
+        views: [
+          {
+            id: 'graph',
+            type: 'graph',
+            directed: true,
+            nodes: [
+              { id: '1', x: 0, y: 0 },
+              { id: '2', x: 0, y: 1.2 },
+              { id: '3', x: 1, y: 0 },
+              { id: '4', x: 2, y: 0 },
+              { id: '5', x: 1, y: 1.2 },
+            ],
+            edges: [{ from: '1', to: '3' }, { from: '2', to: '3' }, { from: '3', to: '4' }, { from: '2', to: '5' }],
+            label: '강의 그래프 (아래 숫자 = 진입 차수)',
+          },
+          { id: 'queue', type: 'array', label: 'queue (왼쪽이 먼저 나옴)', values: [], keys: [] },
+          { id: 'vars', type: 'vars', values: { semesters: 0, taken: 0 } },
+        ],
+        steps: [
+          {
+            at: 'indegree',
+            text: '화살표를 받을 때마다 진입 차수를 1 올립니다. 3번은 1번과 2번을 먼저 들어야 하므로 2입니다.',
+            state: {
+              graph: { notes: { '1': 0, '2': 0, '3': 2, '4': 1, '5': 1 }, mark: {}, edgeMark: {} },
+              queue: { values: [] },
+              vars: { values: { semesters: 0, taken: 0 } },
+            },
+          },
+          {
+            at: 'seed',
+            text: '진입 차수가 0인 1번과 2번은 선수 강의가 없습니다. 첫 학기에 들을 수 있으니 큐에 넣습니다.',
+            state: {
+              graph: { notes: { '1': 0, '2': 0, '3': 2, '4': 1, '5': 1 }, mark: { warning: ['1', '2'] }, edgeMark: {} },
+              queue: { values: [1, 2] },
+              vars: { values: { semesters: 0, taken: 0 } },
+            },
+          },
+          {
+            at: 'semester',
+            text: '1학기를 시작합니다. 큐에 든 **2개**가 이번 학기에 들을 강의입니다.',
+            state: {
+              graph: { notes: { '1': 0, '2': 0, '3': 2, '4': 1, '5': 1 }, mark: { warning: ['1', '2'] }, edgeMark: {} },
+              queue: { values: [1, 2] },
+              vars: { values: { semesters: 1, taken: 0 }, mark: { primary: ['semesters'] } },
+            },
+          },
+          {
+            at: 'take',
+            text: '1번 강의를 꺼내 수료합니다. 수료한 강의 수 `taken` 은 1입니다.',
+            state: {
+              graph: { notes: { '1': 0, '2': 0, '3': 2, '4': 1, '5': 1 }, mark: { primary: ['1'], warning: ['2'] }, edgeMark: {} },
+              queue: { values: [2] },
+              vars: { values: { semesters: 1, taken: 1 }, mark: { primary: ['taken'] } },
+            },
+          },
+          {
+            at: 'decrease',
+            text: '1번을 들었으니 3번의 진입 차수가 2에서 1로 줄어듭니다. 아직 2번이 남아 있어 큐에 넣지 않습니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 1, '4': 1, '5': 1 },
+                mark: { primary: ['1'], warning: ['2'] },
+                edgeMark: { primary: ['1-3'] },
+              },
+              queue: { values: [2] },
+              vars: { values: { semesters: 1, taken: 1 } },
+            },
+          },
+          {
+            at: 'ready',
+            text: '2번을 수료하면 3번과 5번의 진입 차수가 모두 0이 됩니다. 선수 강의를 다 들은 두 강의를 큐에 넣습니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 0, '4': 1, '5': 0 },
+                mark: { primary: ['2'], warning: ['3', '5'], success: ['1'] },
+                edgeMark: { primary: ['2-3', '2-5'], muted: ['1-3'] },
+              },
+              queue: { values: [3, 5] },
+              vars: { values: { semesters: 1, taken: 2 } },
+            },
+          },
+          {
+            at: 'semester',
+            text: '1학기 몫 2개를 다 꺼냈습니다. 2학기를 시작하고, 큐에 든 3번과 5번을 이번 학기 강의로 정합니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 0, '4': 1, '5': 0 },
+                mark: { warning: ['3', '5'], success: ['1', '2'] },
+                edgeMark: { muted: ['1-3', '2-3', '2-5'] },
+              },
+              queue: { values: [3, 5] },
+              vars: { values: { semesters: 2, taken: 2 }, mark: { primary: ['semesters'] } },
+            },
+          },
+          {
+            at: 'ready',
+            text: '3번을 수료하면 4번의 진입 차수가 0이 됩니다. 4번은 큐 뒤에 들어가 다음 학기를 기다립니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+                mark: { primary: ['3'], warning: ['5', '4'], success: ['1', '2'] },
+                edgeMark: { primary: ['3-4'], muted: ['1-3', '2-3', '2-5'] },
+              },
+              queue: { values: [5, 4] },
+              vars: { values: { semesters: 2, taken: 3 } },
+            },
+          },
+          {
+            at: 'take',
+            text: '5번을 수료합니다. 이번 학기 몫 2개를 다 꺼냈으므로, 큐에 남은 4번은 이번 학기에 듣지 않습니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+                mark: { primary: ['5'], warning: ['4'], success: ['1', '2', '3'] },
+                edgeMark: { muted: ['1-3', '2-3', '2-5', '3-4'] },
+              },
+              queue: { values: [4] },
+              vars: { values: { semesters: 2, taken: 4 }, mark: { primary: ['taken'] } },
+            },
+          },
+          {
+            at: 'semester',
+            text: '3학기를 시작합니다. 이번 학기 강의는 4번 하나입니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+                mark: { warning: ['4'], success: ['1', '2', '3', '5'] },
+                edgeMark: { muted: ['1-3', '2-3', '2-5', '3-4'] },
+              },
+              queue: { values: [4] },
+              vars: { values: { semesters: 3, taken: 4 }, mark: { primary: ['semesters'] } },
+            },
+          },
+          {
+            at: 'take',
+            text: '4번을 수료합니다. 뒤따르는 강의가 없어 큐가 비고 반복이 끝납니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+                mark: { primary: ['4'], success: ['1', '2', '3', '5'] },
+                edgeMark: { muted: ['1-3', '2-3', '2-5', '3-4'] },
+              },
+              queue: { values: [] },
+              vars: { values: { semesters: 3, taken: 5 }, mark: { primary: ['taken'] } },
+            },
+          },
+          {
+            at: 'answer',
+            text: '`taken` 이 5로 강의 수와 같으니 순환이 없습니다. 답은 **3**학기입니다. 순환이 있었다면 `taken < n` 이라 -1입니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+                mark: { success: ['1', '2', '3', '4', '5'] },
+                edgeMark: { muted: ['1-3', '2-3', '2-5', '3-4'] },
+              },
+              queue: { values: [] },
+              vars: { values: { semesters: 3, taken: 5 }, mark: { success: ['semesters'] } },
+            },
+          },
+        ],
+      },
     },
     {
       title: 'DFS 후위 순서 + 메모',
@@ -1235,6 +1408,227 @@ int solution(int n, vector<vector<int>> prerequisites) {
           },
         },
       ],
+      trace: {
+        input: [5, [[1, 3], [2, 3], [3, 4], [2, 5]]],
+        output: 3,
+        regions: {
+          setup: { python: [11, 12], javascript: [7, 8], java: [15, 16], kotlin: [8, 9], cpp: [13, 14] },
+          enter: { python: [16, 17], javascript: [12, 13], java: [28, 29], kotlin: [13, 14], cpp: [18, 19] },
+          descend: {
+            python: [18, 19, 21],
+            javascript: [14, 15, 16],
+            java: [30, 31, 32],
+            kotlin: [15, 16, 17],
+            cpp: [20, 21, 22],
+          },
+          memo: {
+            python: [19, 21, 23],
+            javascript: [15, 16, 17],
+            java: [31, 32, 33],
+            kotlin: [16, 17, 18],
+            cpp: [21, 22, 23],
+          },
+          finish: { python: [24, 25], javascript: [19, 20], java: [35, 36], kotlin: [20, 21], cpp: [25, 26] },
+          update: { python: [30, 32], javascript: [26, 27], java: [20, 21], kotlin: [27, 28], cpp: [32, 33] },
+          answer: { python: [33], javascript: [29], java: [23], kotlin: [30], cpp: [35] },
+        },
+        views: [
+          {
+            id: 'graph',
+            type: 'graph',
+            directed: true,
+            nodes: [
+              { id: '1', x: 0, y: 0 },
+              { id: '2', x: 0, y: 1.2 },
+              { id: '3', x: 1, y: 0 },
+              { id: '4', x: 2, y: 0 },
+              { id: '5', x: 1, y: 1.2 },
+            ],
+            edges: [{ from: '1', to: '3' }, { from: '2', to: '3' }, { from: '3', to: '4' }, { from: '2', to: '5' }],
+            label: '강의 그래프 (아래 숫자 = chain)',
+          },
+          {
+            id: 'state',
+            type: 'array',
+            label: 'state (0 안 봄 · 1 탐색 중 · 2 끝남)',
+            values: [0, 0, 0, 0, 0],
+            keys: [1, 2, 3, 4, 5],
+          },
+          { id: 'vars', type: 'vars', values: { longest: '-', answer: 0 } },
+        ],
+        steps: [
+          {
+            at: 'setup',
+            text: '`chain[v]` 는 v번에서 시작해 이어지는 가장 긴 강의 줄의 길이입니다. 모든 강의를 "안 봄(0)"으로 두고 시작합니다.',
+            state: {
+              graph: { notes: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 }, mark: {}, edgeMark: {} },
+              state: { values: [0, 0, 0, 0, 0] },
+              vars: { values: { longest: '-', answer: 0 } },
+            },
+          },
+          {
+            at: 'enter',
+            text: '`dfs(1)` 로 들어가 `state[1] = 1` 로 표시합니다. 탐색 중인 강의로 다시 돌아오면 순환이라는 뜻입니다.',
+            state: {
+              graph: { notes: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 }, mark: { primary: ['1'] }, edgeMark: {} },
+              state: { values: [1, 0, 0, 0, 0], mark: { primary: [0] } },
+              vars: { values: { longest: 0, answer: 0 } },
+            },
+          },
+          {
+            at: 'descend',
+            text: '1번 다음은 3번입니다. 아직 안 본 강의(0)이므로 `dfs(3)` 으로 들어갑니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+                mark: { primary: ['3'], warning: ['1'] },
+                edgeMark: { primary: ['1-3'] },
+              },
+              state: { values: [1, 0, 1, 0, 0], mark: { primary: [2] } },
+              vars: { values: { longest: 0, answer: 0 } },
+            },
+          },
+          {
+            at: 'descend',
+            text: '3번 다음은 4번입니다. 역시 안 본 강의라 `dfs(4)` 로 들어갑니다. 1번과 3번은 결과를 기다립니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+                mark: { primary: ['4'], warning: ['1', '3'] },
+                edgeMark: { primary: ['3-4'], warning: ['1-3'] },
+              },
+              state: { values: [1, 0, 1, 1, 0], mark: { primary: [3] } },
+              vars: { values: { longest: 0, answer: 0 } },
+            },
+          },
+          {
+            at: 'finish',
+            text: '4번은 뒤따르는 강의가 없습니다. 자기 자신만 세어 `chain[4] = 1` 로 확정하고 "끝남(2)"으로 바꿉니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 0, '4': 1, '5': 0 },
+                mark: { primary: ['4'], warning: ['1', '3'] },
+                edgeMark: { warning: ['1-3', '3-4'] },
+              },
+              state: { values: [1, 0, 1, 2, 0], mark: { primary: [3] } },
+              vars: { values: { longest: 0, answer: 0 } },
+            },
+          },
+          {
+            at: 'finish',
+            text: '3번으로 돌아옵니다. 뒤에 길이 1인 줄이 있으므로 `chain[3] = 1 + 1 = 2` 입니다.',
+            state: {
+              graph: {
+                notes: { '1': 0, '2': 0, '3': 2, '4': 1, '5': 0 },
+                mark: { primary: ['3'], warning: ['1'], success: ['4'] },
+                edgeMark: { warning: ['1-3'], success: ['3-4'] },
+              },
+              state: { values: [1, 0, 2, 2, 0], mark: { primary: [2] } },
+              vars: { values: { longest: 1, answer: 0 } },
+            },
+          },
+          {
+            at: 'finish',
+            text: '1번도 뒤가 모두 정해졌습니다. `chain[1] = 2 + 1 = 3` 입니다.',
+            state: {
+              graph: {
+                notes: { '1': 3, '2': 0, '3': 2, '4': 1, '5': 0 },
+                mark: { primary: ['1'], success: ['3', '4'] },
+                edgeMark: { success: ['1-3', '3-4'] },
+              },
+              state: { values: [2, 0, 2, 2, 0], mark: { primary: [0] } },
+              vars: { values: { longest: 2, answer: 0 } },
+            },
+          },
+          {
+            at: 'update',
+            text: '1번에서 시작하는 줄의 길이가 3이므로 `answer` 를 3으로 올립니다.',
+            state: {
+              graph: { notes: { '1': 3, '2': 0, '3': 2, '4': 1, '5': 0 }, mark: { success: ['1', '3', '4'] }, edgeMark: {} },
+              state: { values: [2, 0, 2, 2, 0] },
+              vars: { values: { longest: '-', answer: 3 }, mark: { primary: ['answer'] } },
+            },
+          },
+          {
+            at: 'enter',
+            text: '2번은 아직 안 본 강의입니다. `dfs(2)` 로 들어갑니다.',
+            state: {
+              graph: {
+                notes: { '1': 3, '2': 0, '3': 2, '4': 1, '5': 0 },
+                mark: { primary: ['2'], success: ['1', '3', '4'] },
+                edgeMark: {},
+              },
+              state: { values: [2, 1, 2, 2, 0], mark: { primary: [1] } },
+              vars: { values: { longest: 0, answer: 3 } },
+            },
+          },
+          {
+            at: 'memo',
+            text: '다음 강의 3번은 이미 끝났습니다. 다시 탐색하지 않고 적어 둔 `chain[3] = 2` 를 그대로 씁니다.',
+            state: {
+              graph: {
+                notes: { '1': 3, '2': 0, '3': 2, '4': 1, '5': 0 },
+                mark: { primary: ['2'], success: ['1', '3', '4'] },
+                edgeMark: { primary: ['2-3'] },
+              },
+              state: { values: [2, 1, 2, 2, 0], mark: { primary: [1] } },
+              vars: { values: { longest: 2, answer: 3 }, mark: { primary: ['longest'] } },
+            },
+          },
+          {
+            at: 'memo',
+            text: '5번은 안 본 강의라 들어갔다 옵니다. `chain[5] = 1` 이지만 지금의 `longest = 2` 보다 짧아 바뀌지 않습니다.',
+            state: {
+              graph: {
+                notes: { '1': 3, '2': 0, '3': 2, '4': 1, '5': 1 },
+                mark: { primary: ['2'], success: ['1', '3', '4', '5'] },
+                edgeMark: { primary: ['2-5'], success: ['2-3'] },
+              },
+              state: { values: [2, 1, 2, 2, 2], mark: { primary: [1] } },
+              vars: { values: { longest: 2, answer: 3 }, mark: { primary: ['longest'] } },
+            },
+          },
+          {
+            at: 'finish',
+            text: '더 긴 쪽인 2에 자기 자신을 더해 `chain[2] = 3` 으로 확정합니다.',
+            state: {
+              graph: {
+                notes: { '1': 3, '2': 3, '3': 2, '4': 1, '5': 1 },
+                mark: { primary: ['2'], success: ['1', '3', '4', '5'] },
+                edgeMark: { success: ['2-3'] },
+              },
+              state: { values: [2, 2, 2, 2, 2], mark: { primary: [1] } },
+              vars: { values: { longest: 2, answer: 3 } },
+            },
+          },
+          {
+            at: 'update',
+            text: '`answer` 는 그대로 3입니다. 3 · 4 · 5번은 이미 끝난 강의라 `dfs` 를 부르지 않고 `chain` 값만 비교합니다.',
+            state: {
+              graph: {
+                notes: { '1': 3, '2': 3, '3': 2, '4': 1, '5': 1 },
+                mark: { success: ['1', '2', '3', '4', '5'] },
+                edgeMark: {},
+              },
+              state: { values: [2, 2, 2, 2, 2] },
+              vars: { values: { longest: '-', answer: 3 } },
+            },
+          },
+          {
+            at: 'answer',
+            text: '가장 긴 줄 1 → 3 → 4는 한 학기에 하나씩 들어야 합니다. 그래서 답은 **3**학기입니다.',
+            state: {
+              graph: {
+                notes: { '1': 3, '2': 3, '3': 2, '4': 1, '5': 1 },
+                mark: { success: ['1', '2', '3', '4', '5'] },
+                edgeMark: { success: ['1-3', '3-4'] },
+              },
+              state: { values: [2, 2, 2, 2, 2] },
+              vars: { values: { longest: '-', answer: 3 }, mark: { success: ['answer'] } },
+            },
+          },
+        ],
+      },
     },
   ],
   pitfalls: [

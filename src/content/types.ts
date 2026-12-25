@@ -507,6 +507,101 @@ export interface AlgoKeyPoint {
   lines: Record<SolveLanguage, number[]>;
 }
 
+/* ------------------------------------------------------------------ */
+/* 동작 따라가기 — 입력 하나를 넣고 코드가 한 단계씩 실행되는 모습을 그림으로 */
+/* (docs/CONTENT_GUIDE.md 6장, 순수 도우미 src/lib/trace.ts)             */
+/* ------------------------------------------------------------------ */
+
+/** 칸 · 노드 색 — 다이어그램과 같은 뜻: primary 지금 보는 것, success 확정 · 정답, warning 후보 · 비교 중, danger 탈락 · 충돌, muted 버린 범위 */
+export type TraceTone = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'muted';
+export type TraceValue = string | number;
+/** 색 → 그 색으로 칠할 대상 목록 */
+export type TraceMarks<T> = Partial<Record<TraceTone, T[]>>;
+
+/** 한 줄로 놓인 칸 — 배열 · 문자열 · 스택 · 큐 · 힙 · 해시 맵 */
+export interface TraceArrayView {
+  id: string;
+  type: 'array';
+  /** 그림 이름 (예: 'scores', '스택') */
+  label?: string;
+  values: TraceValue[];
+  /** 칸 아래 글 — 기본은 인덱스(0부터). 해시 맵의 키처럼 인덱스가 아니면 values 와 같은 길이로, 숨기려면 [] */
+  keys?: TraceValue[];
+  /** 칠할 칸 (인덱스) */
+  mark?: TraceMarks<number>;
+  /** 칸을 가리키는 변수 — 이름 → 인덱스. 배열 길이와 같은 값은 '끝 다음 칸' */
+  pointers?: Record<string, number>;
+}
+
+/** 표 — 2차원 DP · 격자 탐색 · 인접 행렬 */
+export interface TraceGridView {
+  id: string;
+  type: 'grid';
+  label?: string;
+  rows: TraceValue[][];
+  rowLabels?: TraceValue[];
+  colLabels?: TraceValue[];
+  /** 칠할 칸 [행, 열] (0부터) */
+  mark?: TraceMarks<[number, number]>;
+}
+
+/** 그래프 · 트리 — 노드는 격자 위치(x 열 · y 행, 0부터, 소수 가능)에 놓는다 */
+export interface TraceGraphView {
+  id: string;
+  type: 'graph';
+  label?: string;
+  nodes: { id: string; x: number; y: number; label?: string }[];
+  edges: { from: string; to: string; label?: TraceValue }[];
+  /** 방향 그래프 (화살표) */
+  directed?: boolean;
+  /** 칠할 노드 (id) */
+  mark?: TraceMarks<string>;
+  /** 칠할 간선 ('from-to') */
+  edgeMark?: TraceMarks<string>;
+  /** 노드 아래에 붙이는 값 (거리 · 진입 차수 · 부모) — 노드 id → 값 */
+  notes?: Record<string, TraceValue>;
+}
+
+/** 변수 값 — 이름 = 값 */
+export interface TraceVarsView {
+  id: string;
+  type: 'vars';
+  label?: string;
+  values: Record<string, TraceValue>;
+  /** 칠할 변수 (이름) */
+  mark?: TraceMarks<string>;
+}
+
+export type TraceView = TraceArrayView | TraceGridView | TraceGraphView | TraceVarsView;
+
+/** 한 단계에서 달라지는 그림 상태 — `views` 의 같은 id 정의 위에 지정한 필드만 덮어쓴다 (앞 단계의 상태는 이어받지 않는다) */
+export type TraceViewState =
+  | Partial<Omit<TraceArrayView, 'id' | 'type'>>
+  | Partial<Omit<TraceGridView, 'id' | 'type'>>
+  | Partial<Omit<TraceGraphView, 'id' | 'type'>>
+  | Partial<Omit<TraceVarsView, 'id' | 'type'>>;
+
+export interface AlgoTraceStep {
+  /** 이 단계에 실행되는 코드 구간 (`regions` 의 이름) */
+  at: string;
+  /** 지금 무슨 일이 왜 일어나는지 (인라인 RichText, 한두 문장) */
+  text: string;
+  /** 이 단계의 그림 상태 — 그림 id → 달라지는 필드 */
+  state?: Record<string, TraceViewState>;
+}
+
+/** 구현 예제 하나를 작은 입력으로 따라가 보는 기록 */
+export interface AlgoTrace {
+  /** 따라가 볼 입력 (파라미터 순서, 작게) — `npm run validate` 가 이 입력으로 모든 언어 구현을 실행해 output 과 맞춰 본다 */
+  input: unknown[];
+  output: unknown;
+  /** 코드 구간 — 이름 → 언어별 줄 번호(1부터). 반복문처럼 여러 단계가 같은 구간을 다시 가리킨다 */
+  regions: Record<string, Record<SolveLanguage, number[]>>;
+  /** 그림에 놓을 자료구조 (위에서 아래 순서) — 단계마다 바뀌지 않는 값을 여기에 둔다 */
+  views: TraceView[];
+  steps: AlgoTraceStep[];
+}
+
 /** 한 가지 접근 방식의 구현 예제 (5개 언어) */
 export interface AlgoImplementation {
   /** 접근 방식 이름 (예: '반복문', '재귀', '정렬 + 투 포인터') */
@@ -518,6 +613,8 @@ export interface AlgoImplementation {
   code: Record<SolveLanguage, string>;
   /** 핵심 구현 해설 (2~5개) */
   keyPoints: AlgoKeyPoint[];
+  /** 동작 따라가기 — 작은 입력으로 코드가 한 단계씩 실행되는 모습 (그림 + 실행 중인 줄 + 설명) */
+  trace?: AlgoTrace;
 }
 
 /** 유형의 예제 문제. 구현 예제가 모두 이 함수를 구현하고, tests 로 예제 코드를 실제로 실행해 검증한다 */

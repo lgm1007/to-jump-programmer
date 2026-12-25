@@ -14,7 +14,7 @@ const content: AlgoTopicContent = {
       categoryId: 'two-pointer',
       type: 'mcq',
       difficulty: 1,
-      prompt: '길이 N(≤ 100,000)인 배열 `a`에 대해 "인덱스 `l`부터 `r`까지(양 끝 포함, 0부터 시작)의 합"을 묻는 질의가 Q(≤ 100,000)개 주어집니다. 가장 알맞은 방법은?',
+      prompt: '길이 N인 배열 `a`에 대해 "인덱스 `l`부터 `r`까지의 합"을 묻는 질의가 Q개 주어집니다(N, Q ≤ 100,000). 인덱스는 0부터 시작하고 구간은 양 끝을 포함합니다. 가장 알맞은 방법은?',
       correct: '누적 합 배열 `P`를 만들고 `P[r + 1] - P[l]`로 답한다',
       distractors: [
         {

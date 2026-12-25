@@ -501,6 +501,112 @@ int solution(vector<int> scores, int low, int high) {
           },
         },
       ],
+      trace: {
+        input: [[1, 3, 3, 5, 7, 9], 3, 7],
+        output: 4,
+        regions: {
+          'lower-init': { python: [7], javascript: [7, 8], java: [8, 9], kotlin: [8, 9], cpp: [7, 8] },
+          'lower-left': { python: [9, 10, 13], javascript: [10, 11, 14], java: [11, 12, 15], kotlin: [11, 12, 15], cpp: [10, 11, 14] },
+          'lower-right': { python: [9, 10, 11], javascript: [10, 11, 12], java: [11, 12, 13], kotlin: [11, 12, 13], cpp: [10, 11, 12] },
+          'lower-return': { python: [8, 14], javascript: [9, 17], java: [10, 18], kotlin: [10, 18], cpp: [9, 17] },
+          'upper-init': { python: [19], javascript: [22, 23], java: [23, 24], kotlin: [23, 24], cpp: [22, 23] },
+          'upper-right': {
+            python: [21, 22, 23],
+            javascript: [25, 26, 27],
+            java: [26, 27, 28],
+            kotlin: [26, 27, 28],
+            cpp: [25, 26, 27],
+          },
+          'upper-left': {
+            python: [21, 22, 25],
+            javascript: [25, 26, 29],
+            java: [26, 27, 30],
+            kotlin: [26, 27, 30],
+            cpp: [25, 26, 29],
+          },
+          'upper-return': { python: [20, 26], javascript: [24, 32], java: [25, 33], kotlin: [25, 33], cpp: [24, 32] },
+          answer: { python: [2], javascript: [2], java: [3], kotlin: [3], cpp: [36] },
+        },
+        views: [
+          { id: 'arr', type: 'array', label: 'scores', values: [1, 3, 3, 5, 7, 9] },
+          { id: 'vars', type: 'vars', values: { x: 3, lower: '?', upper: '?' } },
+        ],
+        steps: [
+          {
+            at: 'lower-init',
+            text: '먼저 `x = 3` **이상**이 처음 나오는 위치를 찾습니다. 모든 값이 3보다 작으면 답이 배열 끝(6)이 되므로 `hi` 를 길이 6으로 둡니다.',
+            state: { arr: { pointers: { lo: 0, hi: 6 } } },
+          },
+          {
+            at: 'lower-left',
+            text: '`mid = 3`, `arr[3] = 5` 는 3 이상입니다. 경계는 3번 칸이거나 그 왼쪽이므로 `hi = mid` 로 오른쪽을 버립니다.',
+            state: { arr: { pointers: { lo: 0, mid: 3, hi: 3 }, mark: { warning: [3], muted: [4, 5] } } },
+          },
+          {
+            at: 'lower-left',
+            text: '`mid = 1`, `arr[1] = 3` 도 3 이상입니다. 같은 값이 더 왼쪽에 있을 수 있어 다시 `hi = mid` 로 좁힙니다.',
+            state: { arr: { pointers: { lo: 0, mid: 1, hi: 1 }, mark: { warning: [1], muted: [2, 3, 4, 5] } } },
+          },
+          {
+            at: 'lower-right',
+            text: '`mid = 0`, `arr[0] = 1` 은 3보다 작습니다. 0번 칸은 답이 될 수 없으니 `lo = mid + 1` 로 건너뜁니다.',
+            state: { arr: { pointers: { lo: 1, mid: 0, hi: 1 }, mark: { muted: [0, 2, 3, 4, 5] } } },
+          },
+          {
+            at: 'lower-return',
+            text: '`lo == hi` 가 되어 반복이 끝납니다. 남은 위치 **1**이 3 이상이 처음 나오는 곳입니다.',
+            state: {
+              arr: { pointers: { lo: 1, hi: 1 }, mark: { success: [1] } },
+              vars: { values: { x: 3, lower: 1, upper: '?' }, mark: { success: ['lower'] } },
+            },
+          },
+          {
+            at: 'upper-init',
+            text: '이번에는 `x = 7` **초과**가 처음 나오는 위치를 찾습니다. 구간을 다시 `[0, 6)` 으로 엽니다.',
+            state: { arr: { pointers: { lo: 0, hi: 6 } }, vars: { values: { x: 7, lower: 1, upper: '?' } } },
+          },
+          {
+            at: 'upper-right',
+            text: '`mid = 3`, `arr[3] = 5` 는 7 이하입니다. 7과 같은 값까지 지나쳐야 하므로 `<=` 로 비교해 `lo = mid + 1` 로 갑니다.',
+            state: {
+              arr: { pointers: { lo: 4, mid: 3, hi: 6 }, mark: { muted: [0, 1, 2, 3] } },
+              vars: { values: { x: 7, lower: 1, upper: '?' } },
+            },
+          },
+          {
+            at: 'upper-left',
+            text: '`mid = 5`, `arr[5] = 9` 는 7보다 큽니다. 5번 칸이 경계일 수 있으니 `hi = mid` 로 남겨 둡니다.',
+            state: {
+              arr: { pointers: { lo: 4, mid: 5, hi: 5 }, mark: { warning: [5], muted: [0, 1, 2, 3] } },
+              vars: { values: { x: 7, lower: 1, upper: '?' } },
+            },
+          },
+          {
+            at: 'upper-right',
+            text: '`mid = 4`, `arr[4] = 7` 은 7 이하입니다. 같은 값은 지나치므로 `lo = mid + 1 = 5` 가 됩니다.',
+            state: {
+              arr: { pointers: { lo: 5, mid: 4, hi: 5 }, mark: { warning: [5], muted: [0, 1, 2, 3, 4] } },
+              vars: { values: { x: 7, lower: 1, upper: '?' } },
+            },
+          },
+          {
+            at: 'upper-return',
+            text: '`lo == hi` 로 끝납니다. 위치 **5**가 7 초과가 처음 나오는 곳입니다.',
+            state: {
+              arr: { pointers: { lo: 5, hi: 5 }, mark: { success: [5] } },
+              vars: { values: { x: 7, lower: 1, upper: 5 }, mark: { success: ['upper'] } },
+            },
+          },
+          {
+            at: 'answer',
+            text: '3 이상 7 이하인 값은 인덱스 1부터 4까지입니다. 개수는 `upper - lower = 5 - 1 = 4` 입니다.',
+            state: {
+              arr: { mark: { success: [1, 2, 3, 4] } },
+              vars: { values: { lower: 1, upper: 5, '개수': 4 }, mark: { success: ['개수'] } },
+            },
+          },
+        ],
+      },
     },
     {
       title: '닫힌 구간 [lo, hi] + 정답 변수',
@@ -715,6 +821,117 @@ int solution(vector<int> scores, int low, int high) {
           },
         },
       ],
+      trace: {
+        input: [[1, 3, 3, 5, 7, 9], 3, 7],
+        output: 4,
+        regions: {
+          init: { python: [8, 9], javascript: [8, 9, 10], java: [9, 10, 11], kotlin: [9, 10, 11], cpp: [7, 8, 9] },
+          'go-right': {
+            python: [11, 12, 16],
+            javascript: [12, 13, 17],
+            java: [13, 14, 18],
+            kotlin: [13, 14, 18],
+            cpp: [11, 12, 16],
+          },
+          'go-left': {
+            python: [11, 12, 13, 14],
+            javascript: [12, 13, 14, 15],
+            java: [13, 14, 15, 16],
+            kotlin: [13, 14, 15, 16],
+            cpp: [11, 12, 13, 14],
+          },
+          return: { python: [10, 17], javascript: [11, 20], java: [12, 21], kotlin: [12, 21], cpp: [10, 19] },
+          answer: { python: [3], javascript: [3], java: [4], kotlin: [4], cpp: [24] },
+        },
+        views: [
+          { id: 'arr', type: 'array', label: 'scores', values: [1, 3, 3, 5, 7, 9] },
+          { id: 'vars', type: 'vars', values: { x: '?', answer: '?', upper: '?', lower: '?' } },
+        ],
+        steps: [
+          {
+            at: 'init',
+            text: '먼저 7 **초과**가 처음 나오는 위치를 찾습니다. 점수가 정수이므로 `x = 7 + 1 = 8` 이상을 찾으면 됩니다. 못 찾을 때를 위해 `answer` 는 길이 6입니다.',
+            state: { arr: { pointers: { lo: 0, hi: 5 } }, vars: { values: { x: 8, answer: 6, upper: '?', lower: '?' } } },
+          },
+          {
+            at: 'go-right',
+            text: '`mid = 2`, `arr[2] = 3` 은 8보다 작습니다. 2번 칸까지는 답이 될 수 없으니 `lo = mid + 1 = 3` 으로 갑니다.',
+            state: {
+              arr: { pointers: { lo: 3, mid: 2, hi: 5 }, mark: { muted: [0, 1, 2] } },
+              vars: { values: { x: 8, answer: 6, upper: '?', lower: '?' } },
+            },
+          },
+          {
+            at: 'go-right',
+            text: '`mid = 4`, `arr[4] = 7` 도 8보다 작습니다. `lo = 5` 가 되어 `lo == hi` 이지만, 5번 칸을 아직 안 봤으므로 한 번 더 반복합니다.',
+            state: {
+              arr: { pointers: { lo: 5, mid: 4, hi: 5 }, mark: { muted: [0, 1, 2, 3, 4] } },
+              vars: { values: { x: 8, answer: 6, upper: '?', lower: '?' } },
+            },
+          },
+          {
+            at: 'go-left',
+            text: '`mid = 5`, `arr[5] = 9` 는 8 이상입니다. `answer = 5` 로 기록하고, 더 왼쪽에도 있는지 보려고 `hi = mid - 1 = 4` 로 옮깁니다.',
+            state: {
+              arr: { pointers: { lo: 5, mid: 5, hi: 4 }, mark: { warning: [5], muted: [0, 1, 2, 3, 4] } },
+              vars: { values: { x: 8, answer: 5, upper: '?', lower: '?' }, mark: { warning: ['answer'] } },
+            },
+          },
+          {
+            at: 'return',
+            text: '`lo = 5` 가 `hi = 4` 를 넘어 볼 칸이 없습니다. 마지막으로 기록한 **5**가 7 초과가 처음 나오는 위치입니다.',
+            state: {
+              arr: { pointers: { lo: 5, hi: 4 }, mark: { success: [5] } },
+              vars: { values: { x: 8, answer: 5, upper: 5, lower: '?' }, mark: { success: ['upper'] } },
+            },
+          },
+          {
+            at: 'init',
+            text: '이번에는 `x = 3` 이상이 처음 나오는 위치입니다. 같은 함수를 다시 부르므로 구간은 `[0, 5]`, `answer` 는 6에서 새로 시작합니다.',
+            state: { arr: { pointers: { lo: 0, hi: 5 } }, vars: { values: { x: 3, answer: 6, upper: 5, lower: '?' } } },
+          },
+          {
+            at: 'go-left',
+            text: '`mid = 2`, `arr[2] = 3` 은 3 이상입니다. `answer = 2` 로 기록하고, 같은 값이 앞에 더 있을 수 있으니 `hi = 1` 로 좁힙니다.',
+            state: {
+              arr: { pointers: { lo: 0, mid: 2, hi: 1 }, mark: { warning: [2], muted: [3, 4, 5] } },
+              vars: { values: { x: 3, answer: 2, upper: 5, lower: '?' }, mark: { warning: ['answer'] } },
+            },
+          },
+          {
+            at: 'go-right',
+            text: '`mid = 0`, `arr[0] = 1` 은 3보다 작습니다. `lo = 1` 로 옮기고, 후보 `answer = 2` 는 그대로 둡니다.',
+            state: {
+              arr: { pointers: { lo: 1, mid: 0, hi: 1 }, mark: { warning: [2], muted: [0, 3, 4, 5] } },
+              vars: { values: { x: 3, answer: 2, upper: 5, lower: '?' } },
+            },
+          },
+          {
+            at: 'go-left',
+            text: '`mid = 1`, `arr[1] = 3` 도 3 이상입니다. 더 앞선 위치를 찾았으므로 `answer` 를 2에서 1로 바꿉니다.',
+            state: {
+              arr: { pointers: { lo: 1, mid: 1, hi: 0 }, mark: { warning: [1], muted: [0, 2, 3, 4, 5] } },
+              vars: { values: { x: 3, answer: 1, upper: 5, lower: '?' }, mark: { warning: ['answer'] } },
+            },
+          },
+          {
+            at: 'return',
+            text: '`lo = 1` 이 `hi = 0` 을 넘어 끝납니다. 3 이상이 처음 나오는 위치는 **1**입니다.',
+            state: {
+              arr: { pointers: { lo: 1, hi: 0 }, mark: { success: [1] } },
+              vars: { values: { x: 3, answer: 1, upper: 5, lower: 1 }, mark: { success: ['lower'] } },
+            },
+          },
+          {
+            at: 'answer',
+            text: '3 이상 7 이하인 값은 인덱스 1부터 4까지입니다. 개수는 두 위치의 차이인 `5 - 1 = 4` 입니다.',
+            state: {
+              arr: { mark: { success: [1, 2, 3, 4] } },
+              vars: { values: { upper: 5, lower: 1, '개수': 4 }, mark: { success: ['개수'] } },
+            },
+          },
+        ],
+      },
     },
   ],
   pitfalls: [

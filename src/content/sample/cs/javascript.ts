@@ -29,7 +29,7 @@ const content: CsCategoryContent = {
         },
         {
           text: '`null == false`',
-          why: '`null`이 falsy 값이라도 `==`로 `false`와 같지는 않습니다. `null`은 `undefined`하고만 느슨하게 같아 결과는 `false`입니다.',
+          why: '`null`이 falsy 값(조건식에서 `false`로 취급되는 값)이라도 `==`로 `false`와 같지는 않습니다. `null`은 `undefined`하고만 느슨하게 같아 결과는 `false`입니다.',
         },
         {
           text: '`\'1\' === 1`',
@@ -73,12 +73,12 @@ user = {}; // TypeError: Assignment to constant variable.
       categoryId: 'javascript',
       difficulty: 1,
       question: '자바스크립트 이벤트 루프의 동작 방식을 설명해주세요.',
-      answer: `자바스크립트는 **콜 스택이 하나인 싱글 스레드**로 코드를 실행하고, 타이머나 네트워크 같은 비동기 작업은 브라우저의 Web API나 Node.js의 libuv에 맡깁니다.
+      answer: `자바스크립트는 **콜 스택이 하나인 싱글 스레드**로 코드를 실행하고, 타이머나 네트워크 같은 비동기 작업은 브라우저의 Web API나 Node.js의 libuv(비동기 I/O를 처리하는 C 라이브러리)에 맡깁니다.
 
 - 작업이 끝나면 콜백이 큐에 들어갑니다. \`setTimeout\`, I/O 콜백은 **태스크(매크로태스크) 큐**로, Promise의 \`then\`과 \`queueMicrotask\`는 **마이크로태스크 큐**로 갑니다.
 - 이벤트 루프는 콜 스택이 비면 마이크로태스크 큐를 **끝까지 비운 뒤** 태스크를 하나 꺼내 실행하는 과정을 반복합니다. 그래서 \`Promise.then\`이 \`setTimeout(fn, 0)\`보다 먼저 실행됩니다.
 
-실무에서는 오래 걸리는 동기 연산이 콜 스택을 점유하면 모든 콜백이 밀리므로, 무거운 작업은 쪼개거나 워커로 분리합니다.`,
+실무에서는 오래 걸리는 동기 연산이 콜 스택을 점유하면 모든 콜백이 밀리므로, 무거운 작업은 쪼개거나 워커(별도 스레드에서 JS를 돌리는 기능)로 분리합니다.`,
       keywords: [
         '콜 스택',
         '태스크 큐',
@@ -97,7 +97,9 @@ user = {}; // TypeError: Assignment to constant variable.
         },
         {
           question: 'Node.js의 이벤트 루프는 브라우저와 무엇이 다른가요?',
-          answer: 'Node.js의 이벤트 루프는 libuv 위에서 timers → pending callbacks → poll(I/O) → check(`setImmediate`) → close callbacks 같은 **단계(phase)**를 돌며 단계마다 자기 큐를 처리하고, 브라우저와 달리 렌더링 단계가 없습니다. 또 `process.nextTick` 큐가 따로 있어 Promise 마이크로태스크보다도 먼저 처리됩니다. Node.js 11부터는 타이머 · `setImmediate` 콜백 하나가 끝날 때마다 마이크로태스크를 비우도록 바뀌어, 타이머 콜백 사이의 Promise 처리 순서가 브라우저와 같아졌습니다.',
+          answer: `Node.js의 이벤트 루프는 libuv 위에서 여러 **단계(phase)**를 돌며 단계마다 자기 큐를 처리합니다. 단계는 timers → pending callbacks → poll(I/O) → check(\`setImmediate\`) → close callbacks 같은 순서로 돕니다. 브라우저와 달리 렌더링 단계는 없습니다.
+
+또 \`process.nextTick\` 큐가 따로 있어 Promise 마이크로태스크보다도 먼저 처리됩니다. Node.js 11부터는 타이머 · \`setImmediate\` 콜백 하나가 끝날 때마다 마이크로태스크를 비우도록 바뀌어, 타이머 콜백 사이의 Promise 처리 순서가 브라우저와 같아졌습니다.`,
           followUps: [
             {
               question: 'setTimeout(fn, 0)과 setImmediate 중 무엇이 먼저 실행되나요?',

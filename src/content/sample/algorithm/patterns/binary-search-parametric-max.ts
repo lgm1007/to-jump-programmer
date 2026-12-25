@@ -449,6 +449,152 @@ int solution(vector<int> cables, int k) {
           },
         },
       ],
+      trace: {
+        input: [[9, 7, 5], 5],
+        output: 3,
+        regions: {
+          init: { python: [2, 3], javascript: [2, 5, 7], java: [3, 6, 8], kotlin: [3, 6, 8], cpp: [16, 19, 21] },
+          judge: {
+            python: [5, 6, 17, 18],
+            javascript: [9, 10, 23, 24],
+            java: [10, 11, 24, 25],
+            kotlin: [10, 11, 24, 25],
+            cpp: [9, 10, 23, 24],
+          },
+          shorter: { python: [10], javascript: [14], java: [15], kotlin: [15], cpp: [28] },
+          longer: { python: [7, 8], javascript: [11, 12], java: [12, 13], kotlin: [12, 13], cpp: [25, 26] },
+          return: { python: [4, 11], javascript: [8, 17], java: [9, 18], kotlin: [9, 18], cpp: [22, 31] },
+        },
+        views: [
+          { id: 'cables', type: 'array', label: 'cables', values: [9, 7, 5] },
+          {
+            id: 'range',
+            type: 'array',
+            label: '조각 수 (칸 아래는 조각 길이)',
+            values: ['?', '?', '?', '?', '?', '?', '?', '?', '?'],
+            keys: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          },
+          { id: 'vars', type: 'vars', values: { k: 5, '조각 수': '?', answer: 0 } },
+        ],
+        steps: [
+          {
+            at: 'init',
+            text: '답이 될 수 있는 길이는 1부터 가장 긴 케이블 9까지입니다. 5개를 못 만들 때 돌려줄 값으로 `answer = 0` 을 둡니다.',
+            state: {
+              range: { values: ['?', '?', '?', '?', '?', '?', '?', '?', '?'], pointers: { lo: 0, hi: 8 } },
+              vars: { values: { k: 5, '조각 수': '?', answer: 0 } },
+            },
+          },
+          {
+            at: 'judge',
+            text: '가운데 길이 `mid = 5` 로 잘라 봅니다. 9 · 7 · 5에서 1개씩 나와 모두 3조각입니다. 필요한 5개보다 적습니다.',
+            state: {
+              range: {
+                values: ['?', '?', '?', '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 4, hi: 8 },
+                mark: { primary: [4] },
+              },
+              vars: { values: { k: 5, '조각 수': 3, answer: 0 }, mark: { danger: ['조각 수'] } },
+            },
+          },
+          {
+            at: 'shorter',
+            text: '5로도 모자라는데 더 길게 자르면 조각이 늘 수 없습니다. 5 이상을 모두 버리고 `hi = mid - 1 = 4` 로 옮깁니다.',
+            state: {
+              range: {
+                values: ['?', '?', '?', '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 4, hi: 3 },
+                mark: { muted: [4, 5, 6, 7, 8] },
+              },
+              vars: { values: { k: 5, '조각 수': 3, answer: 0 } },
+            },
+          },
+          {
+            at: 'judge',
+            text: '`mid = 2` 로 자르면 4 + 3 + 2 = 9조각입니다. 5개 이상이므로 길이 2는 가능합니다.',
+            state: {
+              range: {
+                values: ['?', 9, '?', '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 1, hi: 3 },
+                mark: { primary: [1], muted: [4, 5, 6, 7, 8] },
+              },
+              vars: { values: { k: 5, '조각 수': 9, answer: 0 }, mark: { success: ['조각 수'] } },
+            },
+          },
+          {
+            at: 'longer',
+            text: '가능한 길이 2를 `answer` 에 기록합니다. 최댓값을 찾으므로 `lo = mid + 1 = 3` 으로 옮겨 더 긴 쪽을 봅니다.',
+            state: {
+              range: {
+                values: ['?', 9, '?', '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 2, mid: 1, hi: 3 },
+                mark: { warning: [1], muted: [0, 4, 5, 6, 7, 8] },
+              },
+              vars: { values: { k: 5, '조각 수': 9, answer: 2 }, mark: { warning: ['answer'] } },
+            },
+          },
+          {
+            at: 'judge',
+            text: '`mid = 3` 으로 자르면 3 + 2 + 1 = 6조각입니다. 아직 5개 이상입니다.',
+            state: {
+              range: {
+                values: ['?', 9, 6, '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 2, mid: 2, hi: 3 },
+                mark: { primary: [2], warning: [1], muted: [0, 4, 5, 6, 7, 8] },
+              },
+              vars: { values: { k: 5, '조각 수': 6, answer: 2 }, mark: { success: ['조각 수'] } },
+            },
+          },
+          {
+            at: 'longer',
+            text: '더 긴 길이도 가능했으니 `answer` 를 3으로 바꿉니다. `lo = 4` 가 되어 남은 후보는 길이 4 하나입니다.',
+            state: {
+              range: {
+                values: ['?', 9, 6, '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 3, mid: 2, hi: 3 },
+                mark: { warning: [2], muted: [0, 1, 4, 5, 6, 7, 8] },
+              },
+              vars: { values: { k: 5, '조각 수': 6, answer: 3 }, mark: { warning: ['answer'] } },
+            },
+          },
+          {
+            at: 'judge',
+            text: '`mid = 4` 로 자르면 2 + 1 + 1 = 4조각입니다. 하나가 모자라 길이 4는 불가능합니다.',
+            state: {
+              range: {
+                values: ['?', 9, 6, 4, 3, '?', '?', '?', '?'],
+                pointers: { lo: 3, mid: 3, hi: 3 },
+                mark: { primary: [3], warning: [2], muted: [0, 1, 4, 5, 6, 7, 8] },
+              },
+              vars: { values: { k: 5, '조각 수': 4, answer: 3 }, mark: { danger: ['조각 수'] } },
+            },
+          },
+          {
+            at: 'shorter',
+            text: '`hi = mid - 1 = 3` 으로 옮깁니다. `answer` 는 가능할 때만 바뀌므로 3으로 남습니다.',
+            state: {
+              range: {
+                values: ['?', 9, 6, 4, 3, '?', '?', '?', '?'],
+                pointers: { lo: 3, mid: 3, hi: 2 },
+                mark: { warning: [2], muted: [0, 1, 3, 4, 5, 6, 7, 8] },
+              },
+              vars: { values: { k: 5, '조각 수': 4, answer: 3 } },
+            },
+          },
+          {
+            at: 'return',
+            text: '`lo = 4` 가 `hi = 3` 을 넘어 반복이 끝납니다. 마지막으로 가능했던 길이 **3**을 돌려줍니다.',
+            state: {
+              range: {
+                values: ['?', 9, 6, 4, 3, '?', '?', '?', '?'],
+                pointers: { lo: 3, hi: 2 },
+                mark: { success: [2], muted: [0, 1, 3, 4, 5, 6, 7, 8] },
+              },
+              vars: { values: { k: 5, '조각 수': 6, answer: 3 }, mark: { success: ['answer'] } },
+            },
+          },
+        ],
+      },
     },
     {
       title: '`lo < hi` + 올림 중간값',
@@ -696,6 +842,152 @@ int solution(vector<int> cables, int k) {
           },
         },
       ],
+      trace: {
+        input: [[9, 7, 5], 5],
+        output: 3,
+        regions: {
+          init: { python: [2], javascript: [2, 5], java: [3, 6], kotlin: [3, 6], cpp: [16, 19] },
+          judge: {
+            python: [4, 5, 15, 16],
+            javascript: [8, 9, 21, 22],
+            java: [9, 10, 22, 23],
+            kotlin: [9, 10, 22, 23],
+            cpp: [9, 10, 22, 23],
+          },
+          'cut-hi': { python: [8], javascript: [12], java: [13], kotlin: [13], cpp: [26] },
+          'keep-lo': { python: [6], javascript: [10], java: [11], kotlin: [11], cpp: [24] },
+          return: { python: [3, 9], javascript: [7, 15], java: [8, 16], kotlin: [8, 16], cpp: [21, 29] },
+        },
+        views: [
+          { id: 'cables', type: 'array', label: 'cables', values: [9, 7, 5] },
+          {
+            id: 'range',
+            type: 'array',
+            label: '조각 수 (칸 아래는 조각 길이)',
+            values: ['–', '?', '?', '?', '?', '?', '?', '?', '?', '?'],
+            keys: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+          },
+          { id: 'vars', type: 'vars', values: { k: 5, '조각 수': '?' } },
+        ],
+        steps: [
+          {
+            at: 'init',
+            text: '`lo` 를 1이 아니라 0에서 시작합니다. 5개를 만들 수 있는 길이가 하나도 없으면 `lo` 가 0에 남아 그대로 답이 됩니다.',
+            state: {
+              range: { values: ['–', '?', '?', '?', '?', '?', '?', '?', '?', '?'], pointers: { lo: 0, hi: 9 } },
+              vars: { values: { k: 5, '조각 수': '?' } },
+            },
+          },
+          {
+            at: 'judge',
+            text: '올림 중간값은 `(0 + 9 + 1) / 2 = 5` 입니다. 5로 자르면 1 + 1 + 1 = 3조각이라 5개에 모자랍니다.',
+            state: {
+              range: {
+                values: ['–', '?', '?', '?', '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 5, hi: 9 },
+                mark: { primary: [5] },
+              },
+              vars: { values: { k: 5, '조각 수': 3 }, mark: { danger: ['조각 수'] } },
+            },
+          },
+          {
+            at: 'cut-hi',
+            text: '길이 5는 불가능하므로 자신까지 버려도 됩니다. `hi = mid - 1 = 4` 로 옮깁니다.',
+            state: {
+              range: {
+                values: ['–', '?', '?', '?', '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 5, hi: 4 },
+                mark: { muted: [5, 6, 7, 8, 9] },
+              },
+              vars: { values: { k: 5, '조각 수': 3 } },
+            },
+          },
+          {
+            at: 'judge',
+            text: '`mid = (0 + 4 + 1) / 2 = 2` 입니다. 2로 자르면 4 + 3 + 2 = 9조각이라 가능합니다.',
+            state: {
+              range: {
+                values: ['–', '?', 9, '?', '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 0, mid: 2, hi: 4 },
+                mark: { primary: [2], muted: [5, 6, 7, 8, 9] },
+              },
+              vars: { values: { k: 5, '조각 수': 9 }, mark: { success: ['조각 수'] } },
+            },
+          },
+          {
+            at: 'keep-lo',
+            text: '길이 2가 최댓값일 수도 있으므로 버리지 않고 `lo = mid = 2` 로 둡니다. 이 구현에서는 `lo` 가 정답 후보 역할을 합니다.',
+            state: {
+              range: {
+                values: ['–', '?', 9, '?', '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 2, mid: 2, hi: 4 },
+                mark: { warning: [2], muted: [0, 1, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { k: 5, '조각 수': 9 } },
+            },
+          },
+          {
+            at: 'judge',
+            text: '`mid = (2 + 4 + 1) / 2 = 3` 입니다. 3으로 자르면 3 + 2 + 1 = 6조각이라 가능합니다.',
+            state: {
+              range: {
+                values: ['–', '?', 9, 6, '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 2, mid: 3, hi: 4 },
+                mark: { primary: [3], warning: [2], muted: [0, 1, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { k: 5, '조각 수': 6 }, mark: { success: ['조각 수'] } },
+            },
+          },
+          {
+            at: 'keep-lo',
+            text: '`lo = 3` 이 됩니다. 이제 `lo = 3`, `hi = 4` 로 두 칸만 남았습니다.',
+            state: {
+              range: {
+                values: ['–', '?', 9, 6, '?', 3, '?', '?', '?', '?'],
+                pointers: { lo: 3, mid: 3, hi: 4 },
+                mark: { warning: [3], muted: [0, 1, 2, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { k: 5, '조각 수': 6 } },
+            },
+          },
+          {
+            at: 'judge',
+            text: '올림이라 `mid = 4` 입니다. 내림이었다면 `mid = 3` 이 되어 `lo = 3` 만 되풀이하는 **무한 루프**에 빠집니다. 4로는 4조각뿐입니다.',
+            state: {
+              range: {
+                values: ['–', '?', 9, 6, 4, 3, '?', '?', '?', '?'],
+                pointers: { lo: 3, mid: 4, hi: 4 },
+                mark: { primary: [4], warning: [3], muted: [0, 1, 2, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { k: 5, '조각 수': 4 }, mark: { danger: ['조각 수'] } },
+            },
+          },
+          {
+            at: 'cut-hi',
+            text: '길이 4는 불가능하므로 `hi = mid - 1 = 3` 으로 옮깁니다.',
+            state: {
+              range: {
+                values: ['–', '?', 9, 6, 4, 3, '?', '?', '?', '?'],
+                pointers: { lo: 3, mid: 4, hi: 3 },
+                mark: { warning: [3], muted: [0, 1, 2, 4, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { k: 5, '조각 수': 4 } },
+            },
+          },
+          {
+            at: 'return',
+            text: '`lo == hi` 가 되어 반복이 끝납니다. 남은 길이 **3**이 5조각 이상 만들 수 있는 최댓값입니다.',
+            state: {
+              range: {
+                values: ['–', '?', 9, 6, 4, 3, '?', '?', '?', '?'],
+                pointers: { lo: 3, hi: 3 },
+                mark: { success: [3], muted: [0, 1, 2, 4, 5, 6, 7, 8, 9] },
+              },
+              vars: { values: { k: 5, '조각 수': 6 } },
+            },
+          },
+        ],
+      },
     },
   ],
   pitfalls: [

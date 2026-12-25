@@ -30,12 +30,14 @@ import {
   REVIEW_FRAMEWORKS,
   GUIDE_USES,
   type AlgoPattern,
+  type AlgoTrace,
   type CaseFix,
   type CaseGuide,
   type CaseImprovement,
   type Considerations,
   type CsLesson,
   type Difficulty,
+  type Param,
   type ReviewChallenge,
   type ReviewPattern,
 } from '../../src/content';
@@ -169,7 +171,9 @@ function diagramHtml(d: Diagram): string {
       break;
     }
   }
-  return `<figure class="diagram">${d.title ? `<figcaption class="title">${inline(d.title)}</figcaption>` : ''}${body}<p class="caption">${inline(d.caption)}</p></figure>`;
+  // 단계별 따라가기 — 앱에서는 한 단계씩 눌러 보는 설명을 차례대로 적는다
+  const walk = d.walk?.length ? `<p class="walk-title">단계별로 따라가기</p><ol class="walk">${d.walk.map((s) => `<li>${inline(s.text)}</li>`).join('')}</ol>` : '';
+  return `<figure class="diagram">${d.title ? `<figcaption class="title">${inline(d.title)}</figcaption>` : ''}${body}${walk}<p class="caption">${inline(d.caption)}</p></figure>`;
 }
 
 function codeBlock(code: string, lang?: string, filename?: string): string {
@@ -291,6 +295,14 @@ ${quizCount ? `<p>앱에서 이 토픽의 개념 퀴즈 ${quizCount}문제로 �
   };
 }
 
+/** 동작 따라가기 — 앱은 그림과 실행 중인 줄을 함께 보여 주고, 정적 페이지는 입력과 단계별 설명을 차례대로 적는다 */
+function traceHtml(trace: AlgoTrace, params: Param[]): string {
+  const input = params.map((pr, j) => `${pr.name} = ${formatValue(trace.input[j], 120)}`).join(', ');
+  return `<p class="walk-title">동작 따라가기 — <code>${esc(input)}</code> → <code>${esc(formatValue(trace.output, 120))}</code></p><ol class="walk">${trace.steps
+    .map((s) => `<li>${inline(s.text)}</li>`)
+    .join('')}</ol>`;
+}
+
 function patternPage(href: Href, p: AlgoPattern): StaticPage {
   const t = ALGO_TOPIC_MAP[p.topicId];
   const params = p.example.signature.params;
@@ -301,7 +313,8 @@ function patternPage(href: Href, p: AlgoPattern): StaticPage {
     .map(
       (im) => `<h3>${esc(im.title)}</h3><p>${inline(im.summary)}</p><p>시간 복잡도 <code>${esc(im.complexity.time)}</code> · 공간 복잡도 <code>${esc(im.complexity.space)}</code></p>
 ${codeBlock(im.code.python, 'python', 'Python')}
-${list(im.keyPoints.map((k) => `<strong>${esc(k.title)}</strong>${rich(k.explanation, 3)}`))}`,
+${list(im.keyPoints.map((k) => `<strong>${esc(k.title)}</strong>${rich(k.explanation, 3)}`))}
+${im.trace ? traceHtml(im.trace, params) : ''}`,
     )
     .join('\n');
   const body = `
@@ -603,6 +616,8 @@ export const PRERENDER_STYLE = `<style id="tj-prerender">
 .tj-pre figure.diagram .title{font-size:14px;font-weight:700;color:#7C5CFF}
 .tj-pre figure.diagram .caption{font-size:14px;color:#4E5968;margin:8px 0 0}
 .tj-pre figure.diagram .arrow{color:#8B95A1;font-size:13px}
+.tj-pre .walk-title{font-size:14px;font-weight:700;margin:12px 0 0}
+.tj-pre ol.walk{margin:4px 0 0;font-size:15px}
 .tj-pre ul,.tj-pre ol{padding-left:22px}
 .tj-pre li{margin:4px 0}
 .tj-pre footer{max-width:760px;margin:0 auto;padding:0 20px 48px;font-size:14px;color:#8B95A1}

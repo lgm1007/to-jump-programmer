@@ -32,6 +32,8 @@ export function RichText({
   const c = useColors();
   const blocks = useMemo(() => parseMarkdown(text), [text]);
   const textColor = color ?? c.text;
+  // 긴 설명 글은 줄 사이를 넉넉히 둔다 — 한글 본문은 글자 크기의 1.6배쯤이 읽기 편하다
+  const leading = { lineHeight: Math.round((typography[variant].fontSize ?? 16) * 1.62) };
   return (
     <View style={[styles.container, style]}>
       {blocks.map((b, i) => {
@@ -42,6 +44,7 @@ export function RichText({
                 key={i}
                 variant={variant}
                 color={textColor}
+                style={leading}
                 spans={b.lines.flatMap((line, li) => (li === 0 ? line : [{ text: '\n' }, ...line]))}
               />
             );
@@ -61,9 +64,9 @@ export function RichText({
               <View key={i} style={styles.list}>
                 {b.items.map((spans, j) => (
                   <View key={j} style={styles.listItem}>
-                    <RNText style={[typography[variant], { color: c.textTertiary, width: 14 }]}>•</RNText>
+                    <RNText style={[typography[variant], leading, { color: c.textTertiary, width: 14 }]}>•</RNText>
                     <View style={{ flex: 1 }}>
-                      <InlineText variant={variant} color={textColor} spans={spans} />
+                      <InlineText variant={variant} color={textColor} style={leading} spans={spans} />
                     </View>
                   </View>
                 ))}
@@ -74,9 +77,9 @@ export function RichText({
               <View key={i} style={styles.list}>
                 {b.items.map((item, j) => (
                   <View key={j} style={styles.listItem}>
-                    <RNText style={[typography[variant], { color: c.primary, fontWeight: '700', minWidth: 20 }]}>{item.n}.</RNText>
+                    <RNText style={[typography[variant], leading, { color: c.primary, fontWeight: '700', minWidth: 20 }]}>{item.n}.</RNText>
                     <View style={{ flex: 1 }}>
-                      <InlineText variant={variant} color={textColor} spans={item.spans} />
+                      <InlineText variant={variant} color={textColor} style={leading} spans={item.spans} />
                     </View>
                   </View>
                 ))}
@@ -136,9 +139,10 @@ export function RichText({
 }
 
 const styles = StyleSheet.create({
-  container: { gap: spacing.md },
-  headingGap: { marginTop: spacing.xs },
-  list: { gap: 6 },
+  container: { gap: 14 },
+  // 소제목 위를 넓게 띄워 섹션이 바뀌는 곳이 한눈에 보이게 한다
+  headingGap: { marginTop: spacing.md },
+  list: { gap: 8 },
   listItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
   quote: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: radius.md },
   table: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.sm, overflow: 'hidden' },

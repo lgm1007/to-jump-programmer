@@ -12,7 +12,7 @@ const content: AlgoTopicContent = {
       type: 'mcq',
       difficulty: 1,
       prompt: '가중치가 없는 미로에서 출발 칸부터 도착 칸까지의 **최소 이동 횟수**를 구하려고 합니다. 가장 적합한 방법은?',
-      correct: 'BFS로 탐색하며 각 칸까지의 거리를 기록한다',
+      correct: 'BFS로 탐색하며 칸마다 시작점에서의 거리를 기록한다',
       distractors: [
         {
           text: 'DFS로 탐색하다가 처음 도착했을 때의 이동 횟수를 답으로 한다',

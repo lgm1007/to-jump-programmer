@@ -9,18 +9,18 @@ const content: CsCategoryContent = {
       type: 'mcq',
       difficulty: 1,
       prompt: 'Vue 3 Composition API의 `ref`와 `reactive`에 대한 설명으로 옳은 것은?',
-      correct: '`ref`는 원시 값을 포함한 모든 값을 `.value`로 감싸고, 템플릿에서는 최상위 ref가 자동으로 풀린다',
+      correct: '`ref`는 어떤 값이든 `.value`로 감싸고, 템플릿에서는 최상위 ref가 자동으로 풀린다',
       distractors: [
         {
           text: '`reactive`는 숫자 · 문자열 같은 원시 값도 감쌀 수 있고 `.value` 없이 쓴다',
           why: '`reactive`는 객체 · 배열 · `Map` · `Set` 같은 **객체 타입**에만 동작합니다. 원시 값은 Proxy로 감쌀 수 없어 반응형이 되지 않습니다.',
         },
         {
-          text: '`ref`로 만든 값은 템플릿에서도 반드시 `count.value`처럼 접근해야 한다',
+          text: '`ref`로 만든 값은 스크립트와 마찬가지로 템플릿에서도 반드시 `count.value`처럼 접근해야 한다',
           why: '템플릿에서는 `<script setup>`의 최상위 ref가 자동으로 풀리므로 `{{ count }}`처럼 씁니다. `.value`는 스크립트에서만 붙입니다.',
         },
         {
-          text: '`reactive` 객체를 담은 변수에 새 객체를 다시 할당해도 반응성이 유지된다',
+          text: '`reactive` 객체를 담은 `let` 변수에 새 객체를 다시 할당해도 화면과의 반응성이 그대로 유지된다',
           why: '변수가 새 일반 객체를 가리키게 되어 기존 Proxy와의 연결이 끊깁니다. 내용을 바꾸려면 프로퍼티를 수정하거나 `Object.assign`을 씁니다.',
         },
         {
@@ -75,9 +75,9 @@ const content: CsCategoryContent = {
       categoryId: 'vue',
       difficulty: 2,
       question: 'Vue 3의 반응성 시스템은 어떻게 동작하나요?',
-      answer: `Vue 3의 반응성은 **Proxy 기반의 의존성 추적**입니다.
+      answer: `Vue 3의 반응성은 객체의 읽기 · 쓰기를 가로채는 **Proxy 기반의 의존성 추적**입니다.
 
-1. \`reactive\`는 객체를 Proxy로 감쌉니다. 컴포넌트 렌더링, \`computed\`, \`watch\` 같은 effect가 실행되는 동안 프로퍼티를 읽으면 \`get\` 트랩이 "이 effect가 이 객체의 이 키에 의존한다"를 기록합니다(**track**).
+1. \`reactive\`는 객체를 Proxy로 감쌉니다. 컴포넌트 렌더링, \`computed\`, \`watch\` 같은 effect가 실행되는 동안 프로퍼티를 읽으면 \`get\` 트랩(Proxy가 읽기를 가로챌 때 실행하는 함수)이 실행됩니다. 이 트랩이 "이 effect가 이 객체의 이 키에 의존한다"를 기록합니다(**track**).
 2. 값을 쓰면 \`set\` 트랩이 그 키에 의존하는 effect를 찾아 다시 실행하도록 예약합니다(**trigger**). 컴포넌트 렌더링도 하나의 effect라서 그 값을 쓰는 컴포넌트만 다시 렌더링됩니다.
 3. 원시 값은 Proxy로 감쌀 수 없으므로 \`ref\`는 \`.value\`의 getter · setter로 같은 일을 합니다.
 

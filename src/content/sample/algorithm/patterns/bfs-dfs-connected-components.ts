@@ -476,6 +476,212 @@ int solution(vector<string> grid) {
           },
         },
       ],
+      trace: {
+        input: [['##.#', '#..#', '..#.']],
+        output: 3,
+        regions: {
+          init: {
+            python: [10, 11, 23],
+            javascript: [5, 6, 7, 22],
+            java: [11, 12, 13, 14],
+            kotlin: [6, 7, 8, 23],
+            cpp: [11, 12, 13, 28],
+          },
+          found: { python: [26, 27], javascript: [25, 26], java: [17, 18], kotlin: [26, 27], cpp: [31, 32] },
+          visit: { python: [14, 15], javascript: [10, 11], java: [27, 28], kotlin: [11, 12], cpp: [16, 17] },
+          recurse: { python: [20, 21], javascript: [16, 17], java: [33, 34], kotlin: [17, 18], cpp: [22, 23] },
+          'no-neighbor': {
+            python: [16, 17, 18, 19, 20],
+            javascript: [12, 13, 14, 15, 16],
+            java: [29, 30, 31, 32, 33],
+            kotlin: [13, 14, 15, 16, 17],
+            cpp: [18, 19, 20, 21, 22],
+          },
+          count: { python: [28], javascript: [27], java: [19], kotlin: [28], cpp: [33] },
+          'scan-skip': {
+            python: [24, 25, 26],
+            javascript: [23, 24, 25],
+            java: [15, 16, 17],
+            kotlin: [24, 25, 26],
+            cpp: [29, 30, 31],
+          },
+          answer: { python: [29], javascript: [31], java: [23], kotlin: [32], cpp: [37] },
+        },
+        views: [
+          {
+            id: 'grid',
+            type: 'grid',
+            label: 'grid (초록 = 방문한 땅)',
+            rows: [['#', '#', '.', '#'], ['#', '.', '.', '#'], ['.', '.', '#', '.']],
+            rowLabels: [0, 1, 2],
+            colLabels: [0, 1, 2, 3],
+          },
+          { id: 'stack', type: 'array', label: 'dfs 호출 스택 (오른쪽이 지금 실행 중)', values: [], keys: [] },
+          { id: 'vars', type: 'vars', values: { islands: 0 } },
+        ],
+        steps: [
+          {
+            at: 'init',
+            text: '방문 표시를 모두 끄고 `islands = 0` 에서 시작합니다. 이제 왼쪽 위부터 한 칸씩 훑습니다.',
+            state: {
+              grid: { mark: { muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] } },
+              stack: { values: [] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'found',
+            text: '(0, 0)은 땅이고 아직 방문하지 않았습니다. 처음 만난 섬이므로 `dfs(0, 0)` 을 부릅니다.',
+            state: {
+              grid: { mark: { primary: [[0, 0]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] } },
+              stack: { values: [] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'visit',
+            text: '들어오자마자 (0, 0)에 방문 표시를 합니다. 먼저 표시해야 이웃 칸이 이 칸으로 되돌아오지 않습니다.',
+            state: {
+              grid: { mark: { primary: [[0, 0]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] } },
+              stack: { values: ['0,0'] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'recurse',
+            text: '아래 칸 (1, 0)이 방문하지 않은 땅이라 `dfs(1, 0)` 으로 들어갑니다. (0, 0)은 스택에서 기다립니다.',
+            state: {
+              grid: { mark: { primary: [[1, 0]], success: [[0, 0]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] } },
+              stack: { values: ['0,0', '1,0'] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'no-neighbor',
+            text: '(1, 0)의 이웃은 바다 두 칸, 이미 방문한 (0, 0), 격자 밖입니다. 갈 곳이 없으니 (0, 0)으로 돌아갑니다.',
+            state: {
+              grid: { mark: { primary: [[0, 0]], success: [[1, 0]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] } },
+              stack: { values: ['0,0'] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'recurse',
+            text: '(0, 0)은 남은 방향을 이어서 봅니다. 위는 격자 밖이고, 오른쪽 (0, 1)이 새 땅이라 `dfs(0, 1)` 로 들어갑니다.',
+            state: {
+              grid: {
+                mark: { primary: [[0, 1]], success: [[0, 0], [1, 0]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] },
+              },
+              stack: { values: ['0,0', '0,1'] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'count',
+            text: '(0, 1)에서도 더 갈 곳이 없어 스택이 빕니다. 이어진 땅 세 칸을 다 방문했으니 `islands` 를 1로 올립니다.',
+            state: {
+              grid: { mark: { success: [[0, 0], [1, 0], [0, 1]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] } },
+              stack: { values: [] },
+              vars: { values: { islands: 1 }, mark: { primary: ['islands'] } },
+            },
+          },
+          {
+            at: 'scan-skip',
+            text: '훑기를 이어 갑니다. (0, 1)은 땅이지만 이미 방문했습니다. 같은 섬을 두 번 세지 않도록 지나갑니다.',
+            state: {
+              grid: {
+                mark: { primary: [[0, 1]], success: [[0, 0], [1, 0]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] },
+              },
+              stack: { values: [] },
+              vars: { values: { islands: 1 } },
+            },
+          },
+          {
+            at: 'found',
+            text: '바다인 (0, 2)를 지나 (0, 3)에 왔습니다. 방문하지 않은 땅이므로 두 번째 섬입니다.',
+            state: {
+              grid: {
+                mark: {
+                  primary: [[0, 3]],
+                  success: [[0, 0], [1, 0], [0, 1]],
+                  muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]],
+                },
+              },
+              stack: { values: [] },
+              vars: { values: { islands: 1 } },
+            },
+          },
+          {
+            at: 'recurse',
+            text: '(0, 3)에 방문 표시를 한 뒤 아래 칸 (1, 3)으로 들어갑니다.',
+            state: {
+              grid: {
+                mark: {
+                  primary: [[1, 3]],
+                  success: [[0, 0], [1, 0], [0, 1], [0, 3]],
+                  muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]],
+                },
+              },
+              stack: { values: ['0,3', '1,3'] },
+              vars: { values: { islands: 1 } },
+            },
+          },
+          {
+            at: 'count',
+            text: '(1, 3)과 (0, 3)의 탐색이 모두 끝났습니다. `islands` 는 2가 됩니다.',
+            state: {
+              grid: {
+                mark: { success: [[0, 0], [1, 0], [0, 1], [0, 3], [1, 3]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] },
+              },
+              stack: { values: [] },
+              vars: { values: { islands: 2 }, mark: { primary: ['islands'] } },
+            },
+          },
+          {
+            at: 'found',
+            text: '(2, 2)는 (1, 3)과 대각선으로만 닿습니다. `dfs` 는 상하좌우만 보므로 아직 방문하지 않은 새 섬입니다.',
+            state: {
+              grid: {
+                mark: {
+                  primary: [[2, 2]],
+                  success: [[0, 0], [1, 0], [0, 1], [0, 3], [1, 3]],
+                  muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]],
+                },
+              },
+              stack: { values: [] },
+              vars: { values: { islands: 2 } },
+            },
+          },
+          {
+            at: 'count',
+            text: '(2, 2)는 이웃한 땅이 없어 바로 끝나고, `islands` 는 3이 됩니다.',
+            state: {
+              grid: {
+                mark: {
+                  success: [[0, 0], [1, 0], [0, 1], [0, 3], [1, 3], [2, 2]],
+                  muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]],
+                },
+              },
+              stack: { values: [] },
+              vars: { values: { islands: 3 }, mark: { primary: ['islands'] } },
+            },
+          },
+          {
+            at: 'answer',
+            text: '끝까지 훑어도 새 땅이 없습니다. `dfs` 를 새로 시작한 횟수인 **3**이 섬의 개수입니다.',
+            state: {
+              grid: {
+                mark: {
+                  success: [[0, 0], [1, 0], [0, 1], [0, 3], [1, 3], [2, 2]],
+                  muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]],
+                },
+              },
+              stack: { values: [] },
+              vars: { values: { islands: 3 }, mark: { success: ['islands'] } },
+            },
+          },
+        ],
+      },
     },
     {
       title: 'BFS (큐)',
@@ -769,6 +975,238 @@ int solution(vector<string> grid) {
           },
         },
       ],
+      trace: {
+        input: [['##.#', '#..#', '..#.']],
+        output: 3,
+        regions: {
+          init: {
+            python: [8, 9, 25],
+            javascript: [5, 6, 7, 28],
+            java: [13, 14, 15, 16],
+            kotlin: [6, 7, 8, 29],
+            cpp: [12, 13, 14, 36],
+          },
+          found: { python: [28, 29], javascript: [31, 32], java: [19, 20], kotlin: [32, 33], cpp: [39, 40] },
+          start: { python: [13, 14], javascript: [11, 12, 13], java: [30, 31, 32], kotlin: [12, 13, 14], cpp: [18, 19, 20] },
+          pop: { python: [15, 16], javascript: [14, 15], java: [33, 34], kotlin: [15, 16], cpp: [21, 22, 23] },
+          push: {
+            python: [21, 22, 23],
+            javascript: [20, 21, 22],
+            java: [39, 40, 41],
+            kotlin: [21, 22, 23],
+            cpp: [28, 29, 30],
+          },
+          'no-neighbor': {
+            python: [17, 18, 19, 20, 21],
+            javascript: [16, 17, 18, 19, 20],
+            java: [35, 36, 37, 38, 39],
+            kotlin: [17, 18, 19, 20, 21],
+            cpp: [24, 25, 26, 27, 28],
+          },
+          count: { python: [30], javascript: [33], java: [21], kotlin: [34], cpp: [41] },
+          'scan-skip': {
+            python: [26, 27, 28],
+            javascript: [29, 30, 31],
+            java: [17, 18, 19],
+            kotlin: [30, 31, 32],
+            cpp: [37, 38, 39],
+          },
+          answer: { python: [31], javascript: [37], java: [25], kotlin: [38], cpp: [45] },
+        },
+        views: [
+          {
+            id: 'grid',
+            type: 'grid',
+            label: 'grid (초록 = 방문한 땅)',
+            rows: [['#', '#', '.', '#'], ['#', '.', '.', '#'], ['.', '.', '#', '.']],
+            rowLabels: [0, 1, 2],
+            colLabels: [0, 1, 2, 3],
+          },
+          { id: 'queue', type: 'array', label: 'queue (왼쪽이 먼저 나옴)', values: [], keys: [] },
+          { id: 'vars', type: 'vars', values: { islands: 0 } },
+        ],
+        steps: [
+          {
+            at: 'init',
+            text: '방문 표시를 모두 끄고 `islands = 0` 에서 시작합니다. 왼쪽 위부터 한 칸씩 훑습니다.',
+            state: {
+              grid: { mark: { muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] } },
+              queue: { values: [] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'found',
+            text: '(0, 0)은 방문하지 않은 땅입니다. 새 섬을 찾았으므로 `bfs(0, 0)` 을 부릅니다.',
+            state: {
+              grid: { mark: { primary: [[0, 0]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] } },
+              queue: { values: [] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'start',
+            text: '시작 칸 (0, 0)에 방문 표시를 하고 큐에 넣습니다. 노란 칸은 큐에서 차례를 기다리는 칸입니다.',
+            state: {
+              grid: { mark: { warning: [[0, 0]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] } },
+              queue: { values: ['0,0'] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'pop',
+            text: '큐 맨 앞의 (0, 0)을 꺼냅니다. 이제 이 칸의 상하좌우를 봅니다.',
+            state: {
+              grid: { mark: { primary: [[0, 0]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] } },
+              queue: { values: [] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'push',
+            text: '아래 (1, 0)과 오른쪽 (0, 1)이 새 땅입니다. **넣는 순간** 방문 표시를 해서 다른 칸이 또 넣지 못하게 합니다.',
+            state: {
+              grid: {
+                mark: { primary: [[0, 0]], warning: [[1, 0], [0, 1]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] },
+              },
+              queue: { values: ['1,0', '0,1'] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'no-neighbor',
+            text: '먼저 들어간 (1, 0)을 꺼냅니다. 이웃은 바다, 격자 밖, 방문한 (0, 0)뿐이라 넣을 칸이 없습니다.',
+            state: {
+              grid: {
+                mark: {
+                  primary: [[1, 0]],
+                  warning: [[0, 1]],
+                  success: [[0, 0]],
+                  muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]],
+                },
+              },
+              queue: { values: ['0,1'] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'no-neighbor',
+            text: '(0, 1)을 꺼냅니다. 역시 새로 넣을 이웃이 없어 큐가 비었습니다.',
+            state: {
+              grid: {
+                mark: { primary: [[0, 1]], success: [[0, 0], [1, 0]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] },
+              },
+              queue: { values: [] },
+              vars: { values: { islands: 0 } },
+            },
+          },
+          {
+            at: 'count',
+            text: '큐가 비면 이어진 땅을 모두 방문한 것입니다. `bfs` 가 끝나고 `islands` 는 1이 됩니다.',
+            state: {
+              grid: { mark: { success: [[0, 0], [1, 0], [0, 1]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] } },
+              queue: { values: [] },
+              vars: { values: { islands: 1 }, mark: { primary: ['islands'] } },
+            },
+          },
+          {
+            at: 'scan-skip',
+            text: '훑기를 이어 갑니다. (0, 1)은 땅이지만 이미 방문했으므로 `bfs` 를 부르지 않고 지나갑니다.',
+            state: {
+              grid: {
+                mark: { primary: [[0, 1]], success: [[0, 0], [1, 0]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] },
+              },
+              queue: { values: [] },
+              vars: { values: { islands: 1 } },
+            },
+          },
+          {
+            at: 'found',
+            text: '(0, 3)은 방문하지 않은 땅입니다. 두 번째 섬이므로 다시 `bfs` 를 부릅니다.',
+            state: {
+              grid: {
+                mark: {
+                  primary: [[0, 3]],
+                  success: [[0, 0], [1, 0], [0, 1]],
+                  muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]],
+                },
+              },
+              queue: { values: [] },
+              vars: { values: { islands: 1 } },
+            },
+          },
+          {
+            at: 'push',
+            text: '(0, 3)을 꺼내 아래쪽 (1, 3)을 큐에 넣습니다. 이번에도 넣을 때 방문 표시를 합니다.',
+            state: {
+              grid: {
+                mark: {
+                  primary: [[0, 3]],
+                  warning: [[1, 3]],
+                  success: [[0, 0], [1, 0], [0, 1]],
+                  muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]],
+                },
+              },
+              queue: { values: ['1,3'] },
+              vars: { values: { islands: 1 } },
+            },
+          },
+          {
+            at: 'count',
+            text: '(1, 3)까지 꺼내면 큐가 빕니다. `islands` 는 2가 됩니다.',
+            state: {
+              grid: {
+                mark: { success: [[0, 0], [1, 0], [0, 1], [0, 3], [1, 3]], muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]] },
+              },
+              queue: { values: [] },
+              vars: { values: { islands: 2 }, mark: { primary: ['islands'] } },
+            },
+          },
+          {
+            at: 'found',
+            text: '(2, 2)는 (1, 3)과 대각선으로만 닿습니다. 상하좌우로는 이어지지 않아 아직 방문하지 않은 새 섬입니다.',
+            state: {
+              grid: {
+                mark: {
+                  primary: [[2, 2]],
+                  success: [[0, 0], [1, 0], [0, 1], [0, 3], [1, 3]],
+                  muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]],
+                },
+              },
+              queue: { values: [] },
+              vars: { values: { islands: 2 } },
+            },
+          },
+          {
+            at: 'count',
+            text: '(2, 2)를 꺼내도 넣을 이웃이 없습니다. 큐가 바로 비고 `islands` 는 3이 됩니다.',
+            state: {
+              grid: {
+                mark: {
+                  success: [[0, 0], [1, 0], [0, 1], [0, 3], [1, 3], [2, 2]],
+                  muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]],
+                },
+              },
+              queue: { values: [] },
+              vars: { values: { islands: 3 }, mark: { primary: ['islands'] } },
+            },
+          },
+          {
+            at: 'answer',
+            text: '더 이상 새 땅이 없습니다. `bfs` 를 시작한 횟수인 **3**을 돌려줍니다.',
+            state: {
+              grid: {
+                mark: {
+                  success: [[0, 0], [1, 0], [0, 1], [0, 3], [1, 3], [2, 2]],
+                  muted: [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 3]],
+                },
+              },
+              queue: { values: [] },
+              vars: { values: { islands: 3 }, mark: { success: ['islands'] } },
+            },
+          },
+        ],
+      },
     },
   ],
   pitfalls: [

@@ -56,9 +56,41 @@ function literal(v: unknown, indent = ''): string {
     const entries = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined);
     if (entries.length === 0) return '{}';
     const key = (k: string) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : `'${k}'`);
-    return `{\n${entries.map(([k, x]) => `${next}${key(k)}: ${literal(x, next)},`).join('\n')}\n${indent}}`;
+    // 동작 따라가기(trace)는 숫자 배열 · 작은 객체가 많아, 한 줄에 들어가는 것은 한 줄로 쓴다
+    return `{\n${entries.map(([k, x]) => `${next}${key(k)}: ${k === 'trace' ? compact(x, next) : literal(x, next)},`).join('\n')}\n${indent}}`;
   }
   throw new Error(`직렬화할 수 없는 값: ${typeof v}`);
+}
+
+const KEY = (k: string) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : `'${k}'`);
+
+/** 한 줄로 쓴 리터럴 — 여러 줄 문자열이 있거나 너무 길면 null */
+function oneLine(v: unknown, max = 110): string | null {
+  let out: string | null;
+  if (typeof v === 'string') out = v.includes('\n') ? null : literal(v);
+  else if (typeof v === 'number' || typeof v === 'boolean' || v === null) out = String(v);
+  else if (Array.isArray(v)) {
+    const items = v.map((x) => oneLine(x, max));
+    out = items.some((x) => x === null) ? null : `[${items.join(', ')}]`;
+  } else if (typeof v === 'object') {
+    const entries = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined);
+    const items = entries.map(([k, x]) => [k, oneLine(x, max)] as const);
+    out = items.some(([, x]) => x === null) ? null : items.length ? `{ ${items.map(([k, x]) => `${KEY(k)}: ${x}`).join(', ')} }` : '{}';
+  } else out = null;
+  return out !== null && out.length <= max ? out : null;
+}
+
+/** literal 과 같되, 한 줄에 들어가는 배열 · 객체는 한 줄로 */
+function compact(v: unknown, indent = ''): string {
+  const inline = oneLine(v);
+  if (inline !== null) return inline;
+  const next = `${indent}  `;
+  if (Array.isArray(v)) return `[\n${v.map((x) => `${next}${compact(x, next)},`).join('\n')}\n${indent}]`;
+  if (v && typeof v === 'object') {
+    const entries = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined);
+    return `{\n${entries.map(([k, x]) => `${next}${KEY(k)}: ${compact(x, next)},`).join('\n')}\n${indent}}`;
+  }
+  return literal(v, indent);
 }
 
 function writeModule(file: string, typeName: string, value: unknown, annotation = typeName) {

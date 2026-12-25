@@ -20,11 +20,26 @@ export interface DiagramBox {
   tone?: DiagramTone;
 }
 
+/**
+ * 따라가기 한 단계 — focus 로 가리킨 부분을 강조하고, text 로 그 순간 무슨 일이 왜 일어나는지 설명한다.
+ * focus 는 1부터 세는 번호다 (walkTargets 참고):
+ * flow '3'(3번째 단계) · '3.2'(그 단계의 2번째 상자), sequence '3'(3번째 메시지 · 메모),
+ * layers '2'(2번째 행 전체) · '2.1'(그 행의 1번째 상자), tree '1'(루트) · '1.2'(루트의 2번째 자식) · '1.2.1',
+ * timeline '2'(2번째 레인의 막대 전체) · '2.3'(그 레인의 3번째 막대) · 'm1'(1번째 표시선)
+ */
+export interface WalkStep {
+  focus: (string | number)[];
+  /** 이 단계 설명 (인라인 문법, 한두 문장) */
+  text: string;
+}
+
 interface DiagramBase {
   /** 그림 위 제목 (선택, 짧게) */
   title?: string;
   /** 그림 아래 설명 — 이 그림이 보여 주는 핵심 한두 문장. 화면 낭독기에도 읽힌다 (필수) */
   caption: string;
+  /** 단계별 따라가기 (선택) — 동작 원리 · 처리 순서를 한 단계씩 눌러 가며 본다 */
+  walk?: WalkStep[];
 }
 
 /** 흐름 — 위에서 아래로 이어지는 단계. 한 단계에 상자를 나란히(items) 두면 갈래 · 병렬 */
@@ -132,6 +147,10 @@ export const DIAGRAM_LIMITS = {
   timelineLanes: [1, 5],
   timelineBars: 16,
   timelineMarks: 4,
+  walkSteps: [2, 10],
+  walkFocus: [1, 6],
+  walkText: 200,
+  walkTextWarn: 140,
 } as const;
 
 export type DiagramParse = { ok: true; diagram: Diagram } | { ok: false; error: string };
@@ -301,7 +320,114 @@ export function validateDiagram(d: Diagram): DiagramProblem[] {
       break;
     }
   }
+
+  if (d.walk !== undefined) {
+    if (!Array.isArray(d.walk)) return [...out, { level: 'error', message: 'walk 는 배열' }];
+    range(d.walk.length, L.walkSteps, 'walk');
+    // 구조 오류가 있으면 번호를 셀 수 없다
+    const targets = out.some((p) => p.level === 'error') ? null : new Set(walkTargets(d));
+    d.walk.forEach((s, i) => {
+      const f = `walk[${i}]`;
+      if (!s || typeof s !== 'object') return err(`${f} 가 객체가 아닙니다`);
+      text(s.text, `${f}.text`, L.walkText, L.walkTextWarn);
+      if (!Array.isArray(s.focus)) return err(`${f}.focus 는 배열`);
+      range(s.focus.length, L.walkFocus, `${f}.focus`);
+      s.focus.forEach((r) => {
+        if (targets && !targets.has(String(r))) err(`${f}.focus '${r}' 가 그림에 없습니다 (1부터 세는 번호 — ${walkRefHint(d)})`);
+      });
+      if (new Set(s.focus.map(String)).size !== s.focus.length) err(`${f}.focus 에 같은 번호가 있습니다`);
+    });
+  }
   return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* 따라가기 — focus 번호 풀기 · 단계별 강조 수준                           */
+/* ------------------------------------------------------------------ */
+
+function walkRefHint(d: Diagram): string {
+  switch (d.type) {
+    case 'flow':
+      return "'단계' 또는 '단계.상자'";
+    case 'sequence':
+      return "'메시지 번호'";
+    case 'layers':
+      return "'행' 또는 '행.상자'";
+    case 'tree':
+      return "'1'(루트) · '1.2'(루트의 2번째 자식)";
+    case 'timeline':
+      return "'레인' · '레인.막대' · 'm표시선'";
+  }
+}
+
+/**
+ * 그림의 가장 작은 조각(잎)마다 붙는 번호 — 화면이 조각마다 강조 수준을 묻는 열쇠.
+ * flow: 상자 하나짜리 단계 'i', 나란한 상자 'i.k' / sequence: 'i' / layers: 'r.k' / tree: 경로 / timeline: 'l.b' · 'mK'
+ */
+export function walkLeaves(d: Diagram): string[] {
+  switch (d.type) {
+    case 'flow':
+      return d.steps.flatMap((s, i) => (s.items?.length ? s.items.map((_, k) => `${i + 1}.${k + 1}`) : [`${i + 1}`]));
+    case 'sequence':
+      return d.messages.map((_, i) => `${i + 1}`);
+    case 'layers':
+      return d.rows.flatMap((r, i) => r.items.map((_, k) => `${i + 1}.${k + 1}`));
+    case 'tree': {
+      const walk = (n: TreeNode, path: string): string[] => [path, ...(n.children ?? []).flatMap((c, i) => walk(c, `${path}.${i + 1}`))];
+      return walk(d.root, '1');
+    }
+    case 'timeline':
+      return [...d.lanes.flatMap((l, i) => l.bars.map((_, k) => `${i + 1}.${k + 1}`)), ...(d.marks ?? []).map((_, i) => `m${i + 1}`)];
+  }
+}
+
+/** focus 번호 하나가 가리키는 조각들 — 묶음 번호(flow 의 나란한 단계 · layers 의 행 · timeline 의 레인)는 그 안의 조각 전체 */
+export function walkExpand(d: Diagram, ref: string | number): string[] {
+  const r = String(ref);
+  const leaves = walkLeaves(d);
+  if (leaves.includes(r)) return [r];
+  if (d.type === 'tree') return [];
+  const inside = leaves.filter((l) => l.startsWith(`${r}.`));
+  return /^\d+$/.test(r) ? inside : [];
+}
+
+/** focus 에 쓸 수 있는 번호 전부 (조각 + 묶음) */
+export function walkTargets(d: Diagram): string[] {
+  const leaves = walkLeaves(d);
+  if (d.type === 'tree') return leaves;
+  const groups = new Set(leaves.filter((l) => l.includes('.')).map((l) => l.split('.')[0]));
+  return [...new Set([...leaves, ...groups])];
+}
+
+/** 따라가기 중 조각의 강조 수준 — 지금 단계(focus) · 지나온 단계(seen) · 아직 안 온 단계(ahead) · 어느 단계에도 없음(rest) */
+export type WalkLevel = 'focus' | 'seen' | 'ahead' | 'rest';
+
+/** step(0부터) 단계에서 조각마다의 강조 수준 */
+export function walkLevels(d: Diagram, step: number): Record<string, WalkLevel> {
+  const out: Record<string, WalkLevel> = {};
+  for (const leaf of walkLeaves(d)) out[leaf] = 'rest';
+  (d.walk ?? []).forEach((s, i) => {
+    for (const leaf of s.focus.flatMap((r) => walkExpand(d, r))) {
+      if (i === step) out[leaf] = 'focus';
+      else if (out[leaf] !== 'focus') out[leaf] = i < step ? 'seen' : out[leaf] === 'seen' ? 'seen' : 'ahead';
+    }
+  });
+  return out;
+}
+
+/** 조각을 눌렀을 때 갈 단계 — 그 조각을 가리키는 단계 중 지금(current) 다음 것부터 돌아가며 찾는다. 없으면 -1 */
+export function walkStepFor(d: Diagram, leaf: string, current: number | null = null): number {
+  const steps = (d.walk ?? []).flatMap((s, i) => (s.focus.some((r) => walkExpand(d, r).includes(leaf)) ? [i] : []));
+  if (!steps.length) return -1;
+  return steps.find((i) => current === null || i > current) ?? steps[0];
+}
+
+/** 따라가기 말풍선을 둘 줄(0부터) — flow 는 단계, sequence 는 메시지, layers 는 행. 그 단계가 가리키는 맨 아래 줄 */
+export function walkAnchorRow(d: Diagram, step: number): number {
+  const s = d.walk?.[step];
+  if (!s) return -1;
+  const rows = s.focus.flatMap((r) => walkExpand(d, r)).map((leaf) => Number(leaf.split('.')[0]) - 1);
+  return rows.length ? Math.max(...rows) : -1;
 }
 
 /* ------------------------------------------------------------------ */
@@ -316,20 +442,21 @@ export function treeDepth(n: TreeNode): number {
   return 1 + (n.children?.length ? Math.max(...n.children.map(treeDepth)) : 0);
 }
 
-/** 트리 한 층의 칸 — 노드(또는 위에서 끝난 가지의 빈칸)와 그 칸이 차지하는 잎 수(flex) */
+/** 트리 한 층의 칸 — 노드(또는 위에서 끝난 가지의 빈칸)와 그 칸이 차지하는 잎 수(flex), 따라가기 번호(path, 루트 '1') */
 export interface TreeCell {
   node: TreeNode | null;
   flex: number;
+  path: string | null;
 }
 
 /** depth(0부터) 층을 왼쪽부터 칸으로 나눈다. 칸 너비는 그 아래 잎 수에 비례 */
 export function treeRow(root: TreeNode, depth: number): TreeCell[] {
-  const walk = (n: TreeNode, d: number): TreeCell[] => {
-    if (d === depth) return [{ node: n, flex: countLeaves(n) }];
-    if (!n.children?.length) return [{ node: null, flex: 1 }];
-    return n.children.flatMap((c) => walk(c, d + 1));
+  const walk = (n: TreeNode, d: number, path: string): TreeCell[] => {
+    if (d === depth) return [{ node: n, flex: countLeaves(n), path }];
+    if (!n.children?.length) return [{ node: null, flex: 1, path: null }];
+    return n.children.flatMap((c, i) => walk(c, d + 1, `${path}.${i + 1}`));
   };
-  return walk(root, 0);
+  return walk(root, 0, '1');
 }
 
 /** depth 층과 depth+1 층을 잇는 선 — 부모 · 자식 가운데 위치(0~1) */
@@ -440,5 +567,6 @@ export function describeDiagram(d: Diagram): string {
         .join(' / ');
       break;
   }
-  return `그림: ${head}. ${body}`.trim();
+  const walk = d.walk?.length ? ` 따라가기: ${d.walk.map((s, i) => `${i + 1}. ${p(s.text)}`).join(' ')}` : '';
+  return `그림: ${head}. ${body}${walk}`.trim();
 }

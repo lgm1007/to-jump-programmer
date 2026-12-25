@@ -467,6 +467,202 @@ int solution(vector<string> grid) {
           },
         },
       ],
+      trace: {
+        input: [['S.#.', '..#E', '#...']],
+        output: 6,
+        regions: {
+          init: { python: [10, 11], javascript: [8, 9], java: [12, 13, 14], kotlin: [9, 10], cpp: [15, 16] },
+          start: {
+            python: [14, 15, 16],
+            javascript: [12, 13, 14],
+            java: [17, 18, 19],
+            kotlin: [13, 14, 15],
+            cpp: [19, 20, 21],
+          },
+          pop: {
+            python: [18, 19, 20],
+            javascript: [20, 21, 22],
+            java: [24, 25, 26, 27, 28],
+            kotlin: [20, 21, 22],
+            cpp: [26, 27, 28, 29],
+          },
+          push: {
+            python: [26, 28, 29],
+            javascript: [27, 28, 29],
+            java: [33, 34, 35],
+            kotlin: [27, 28, 29],
+            cpp: [34, 35, 36],
+          },
+          skip: { python: [24, 25, 26, 27], javascript: [26, 27], java: [32, 33], kotlin: [26, 27], cpp: [33, 34] },
+          goal: { python: [20, 21], javascript: [22], java: [28], kotlin: [22], cpp: [29] },
+        },
+        views: [
+          {
+            id: 'grid',
+            type: 'grid',
+            label: 'grid (# 은 벽)',
+            rows: [['S', '.', '#', '.'], ['.', '.', '#', 'E'], ['#', '.', '.', '.']],
+            rowLabels: [0, 1, 2],
+            colLabels: [0, 1, 2, 3],
+          },
+          {
+            id: 'dist',
+            type: 'grid',
+            label: 'dist (-1 은 아직 도착하지 않음)',
+            rows: [[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1]],
+            rowLabels: [0, 1, 2],
+            colLabels: [0, 1, 2, 3],
+          },
+          { id: 'queue', type: 'array', label: 'queue (왼쪽이 먼저 나옴)', values: [], keys: [] },
+        ],
+        steps: [
+          {
+            at: 'init',
+            text: '`dist` 를 모두 -1로 채웁니다. -1은 "아직 도착하지 않은 칸"이라는 뜻이라 방문 표시를 따로 두지 않아도 됩니다.',
+            state: {
+              grid: { mark: { muted: [[0, 2], [1, 2], [2, 0]] } },
+              dist: { rows: [[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1]], mark: { muted: [[0, 2], [1, 2], [2, 0]] } },
+              queue: { values: [] },
+            },
+          },
+          {
+            at: 'start',
+            text: '`S` 가 있는 (0, 0)의 거리를 0으로 적고 큐에 넣습니다. 노란 칸은 큐에서 기다리는 칸입니다.',
+            state: {
+              grid: { mark: { warning: [[0, 0]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              dist: {
+                rows: [[0, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1]],
+                mark: { warning: [[0, 0]], muted: [[0, 2], [1, 2], [2, 0]] },
+              },
+              queue: { values: ['0,0'] },
+            },
+          },
+          {
+            at: 'pop',
+            text: '(0, 0)을 꺼냅니다. `E` 가 아니므로 상하좌우 이웃을 살펴봅니다.',
+            state: {
+              grid: { mark: { primary: [[0, 0]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              dist: {
+                rows: [[0, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1]],
+                mark: { primary: [[0, 0]], muted: [[0, 2], [1, 2], [2, 0]] },
+              },
+              queue: { values: [] },
+            },
+          },
+          {
+            at: 'push',
+            text: '벽이 아니고 `dist` 가 -1인 이웃은 (1, 0)과 (0, 1)입니다. 거리 0 + 1 = 1을 적고 큐에 넣습니다.',
+            state: {
+              grid: { mark: { primary: [[0, 0]], warning: [[1, 0], [0, 1]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              dist: {
+                rows: [[0, 1, -1, -1], [1, -1, -1, -1], [-1, -1, -1, -1]],
+                mark: { primary: [[0, 0]], warning: [[1, 0], [0, 1]], muted: [[0, 2], [1, 2], [2, 0]] },
+              },
+              queue: { values: ['1,0', '0,1'] },
+            },
+          },
+          {
+            at: 'push',
+            text: '(1, 0)을 꺼냅니다. 아래는 벽, 위는 이미 도착한 칸입니다. 오른쪽 (1, 1)만 거리 2로 적고 넣습니다.',
+            state: {
+              grid: { mark: { primary: [[1, 0]], warning: [[0, 1], [1, 1]], success: [[0, 0]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              dist: {
+                rows: [[0, 1, -1, -1], [1, 2, -1, -1], [-1, -1, -1, -1]],
+                mark: { primary: [[1, 0]], warning: [[0, 1], [1, 1]], success: [[0, 0]], muted: [[0, 2], [1, 2], [2, 0]] },
+              },
+              queue: { values: ['0,1', '1,1'] },
+            },
+          },
+          {
+            at: 'skip',
+            text: '(0, 1)을 꺼냅니다. 아래 (1, 1)은 `dist` 가 이미 2입니다. 먼저 적힌 값이 더 짧거나 같으므로 건너뜁니다.',
+            state: {
+              grid: { mark: { primary: [[0, 1]], warning: [[1, 1]], success: [[0, 0], [1, 0]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              dist: {
+                rows: [[0, 1, -1, -1], [1, 2, -1, -1], [-1, -1, -1, -1]],
+                mark: { primary: [[0, 1]], warning: [[1, 1]], success: [[0, 0], [1, 0]], muted: [[0, 2], [1, 2], [2, 0]] },
+              },
+              queue: { values: ['1,1'] },
+            },
+          },
+          {
+            at: 'push',
+            text: '(1, 1)을 꺼냅니다. 오른쪽은 벽이라 아래 (2, 1)로만 갈 수 있습니다. 거리 3을 적습니다.',
+            state: {
+              grid: {
+                mark: { primary: [[1, 1]], warning: [[2, 1]], success: [[0, 0], [1, 0], [0, 1]], muted: [[0, 2], [1, 2], [2, 0]] },
+              },
+              dist: {
+                rows: [[0, 1, -1, -1], [1, 2, -1, -1], [-1, 3, -1, -1]],
+                mark: { primary: [[1, 1]], warning: [[2, 1]], success: [[0, 0], [1, 0], [0, 1]], muted: [[0, 2], [1, 2], [2, 0]] },
+              },
+              queue: { values: ['2,1'] },
+            },
+          },
+          {
+            at: 'push',
+            text: '갈 수 있는 길이 하나뿐이라 (2, 1)과 (2, 2)를 차례로 꺼냅니다. (2, 2)는 거리 4, (2, 3)은 거리 5가 됩니다.',
+            state: {
+              grid: {
+                mark: {
+                  primary: [[2, 2]],
+                  warning: [[2, 3]],
+                  success: [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1]],
+                  muted: [[0, 2], [1, 2], [2, 0]],
+                },
+              },
+              dist: {
+                rows: [[0, 1, -1, -1], [1, 2, -1, -1], [-1, 3, 4, 5]],
+                mark: {
+                  primary: [[2, 2]],
+                  warning: [[2, 3]],
+                  success: [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1]],
+                  muted: [[0, 2], [1, 2], [2, 0]],
+                },
+              },
+              queue: { values: ['2,3'] },
+            },
+          },
+          {
+            at: 'push',
+            text: '(2, 3)을 꺼내 위쪽 (1, 3)에 거리 6을 적고 넣습니다. 이 칸이 `E` 지만, 확인은 큐에서 꺼낼 때 합니다.',
+            state: {
+              grid: {
+                mark: {
+                  primary: [[2, 3]],
+                  warning: [[1, 3]],
+                  success: [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [2, 2]],
+                  muted: [[0, 2], [1, 2], [2, 0]],
+                },
+              },
+              dist: {
+                rows: [[0, 1, -1, -1], [1, 2, -1, 6], [-1, 3, 4, 5]],
+                mark: {
+                  primary: [[2, 3]],
+                  warning: [[1, 3]],
+                  success: [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [2, 2]],
+                  muted: [[0, 2], [1, 2], [2, 0]],
+                },
+              },
+              queue: { values: ['1,3'] },
+            },
+          },
+          {
+            at: 'goal',
+            text: '(1, 3)을 꺼내니 `E` 입니다. BFS는 가까운 칸부터 꺼내므로 `dist` 값 **6**이 최소 이동 횟수입니다.',
+            state: {
+              grid: {
+                mark: { success: [[0, 0], [1, 0], [1, 1], [2, 1], [2, 2], [2, 3], [1, 3]], muted: [[0, 2], [1, 2], [2, 0]] },
+              },
+              dist: {
+                rows: [[0, 1, -1, -1], [1, 2, -1, 6], [-1, 3, 4, 5]],
+                mark: { success: [[0, 0], [1, 0], [1, 1], [2, 1], [2, 2], [2, 3], [1, 3]], muted: [[0, 2], [1, 2], [2, 0]] },
+              },
+              queue: { values: [] },
+            },
+          },
+        ],
+      },
     },
     {
       title: '레벨 단위 BFS',
@@ -678,7 +874,7 @@ int solution(vector<string> grid) {
       keyPoints: [
         {
           title: '큐 크기만큼 끊기',
-          explanation: '한 단계를 시작할 때 큐에 든 칸은 모두 거리가 `steps` 인 칸입니다. 그 개수만큼만 꺼내면 정확히 한 단계를 처리하고, 그동안 새로 넣은 칸(거리 `steps + 1`)은 다음 단계로 넘어갑니다. 그래서 크기를 **미리 변수에 저장**해야 합니다. `for (i < queue.size())` 처럼 매번 크기를 다시 읽으면 새로 넣은 칸까지 섞입니다. (Python 의 `range(len(queue))` 는 시작할 때 한 번만 계산되므로 괜찮습니다.)',
+          explanation: '한 단계를 시작할 때 큐에 든 칸은 모두 거리가 `steps` 인 칸입니다. 그 개수만큼만 꺼내면 정확히 한 단계를 처리하고, 그동안 새로 넣은 칸(거리 `steps + 1`)은 다음 단계로 넘어갑니다. 그래서 크기를 **미리 변수에 저장**해야 합니다. `for (i < queue.size())` 처럼 매번 크기를 다시 읽으면 새로 넣은 칸까지 섞입니다. Python 의 `range(len(queue))` 는 시작할 때 한 번만 계산되므로 괜찮습니다.',
           lines: {
             python: [
               19,
@@ -760,6 +956,172 @@ int solution(vector<string> grid) {
           },
         },
       ],
+      trace: {
+        input: [['S.#.', '..#E', '#...']],
+        output: 6,
+        regions: {
+          init: {
+            python: [14, 15, 17],
+            javascript: [12, 13, 19],
+            java: [15, 16, 21],
+            kotlin: [13, 14, 19],
+            cpp: [19, 20, 25],
+          },
+          level: { python: [18, 19], javascript: [20, 21, 22], java: [22, 23, 24], kotlin: [20, 21, 22], cpp: [26, 27, 28] },
+          expand: {
+            python: [20, 27, 29, 30],
+            javascript: [23, 29, 30, 31],
+            java: [25, 33, 34, 35],
+            kotlin: [23, 29, 30, 31],
+            cpp: [29, 30, 36, 37, 38],
+          },
+          next: { python: [31], javascript: [34], java: [38], kotlin: [34], cpp: [41] },
+          goal: { python: [21, 22], javascript: [24], java: [28], kotlin: [24], cpp: [31] },
+        },
+        views: [
+          {
+            id: 'grid',
+            type: 'grid',
+            label: 'grid (초록 = 방문, 노랑 = 큐에서 대기)',
+            rows: [['S', '.', '#', '.'], ['.', '.', '#', 'E'], ['#', '.', '.', '.']],
+            rowLabels: [0, 1, 2],
+            colLabels: [0, 1, 2, 3],
+          },
+          { id: 'queue', type: 'array', label: 'queue (왼쪽이 먼저 나옴)', values: [], keys: [] },
+          { id: 'vars', type: 'vars', values: { steps: 0, size: '-' } },
+        ],
+        steps: [
+          {
+            at: 'init',
+            text: '`S` 인 (0, 0)에 방문 표시를 하고 큐에 넣습니다. 아직 움직이지 않았으므로 `steps = 0` 입니다.',
+            state: {
+              grid: { mark: { warning: [[0, 0]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              queue: { values: ['0,0'] },
+              vars: { values: { steps: 0, size: '-' } },
+            },
+          },
+          {
+            at: 'level',
+            text: '지금 큐에는 한 칸이 있습니다. 이번 단계에서는 이 **1칸**만 꺼내기로 정합니다.',
+            state: {
+              grid: { mark: { warning: [[0, 0]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              queue: { values: ['0,0'] },
+              vars: { values: { steps: 0, size: 1 }, mark: { primary: ['size'] } },
+            },
+          },
+          {
+            at: 'expand',
+            text: '(0, 0)을 꺼내 갈 수 있는 이웃 (1, 0)과 (0, 1)에 방문 표시를 하고 큐에 넣습니다.',
+            state: {
+              grid: { mark: { primary: [[0, 0]], warning: [[1, 0], [0, 1]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              queue: { values: ['1,0', '0,1'] },
+              vars: { values: { steps: 0, size: 1 } },
+            },
+          },
+          {
+            at: 'next',
+            text: '정한 1칸을 다 꺼냈습니다. 큐에 남은 두 칸은 한 번 움직여 닿는 칸이므로 `steps` 를 1로 올립니다.',
+            state: {
+              grid: { mark: { warning: [[1, 0], [0, 1]], success: [[0, 0]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              queue: { values: ['1,0', '0,1'] },
+              vars: { values: { steps: 1, size: 1 }, mark: { primary: ['steps'] } },
+            },
+          },
+          {
+            at: 'level',
+            text: '큐에 두 칸이 있으니 이번 단계에서 꺼낼 수는 2입니다. 도중에 새로 들어오는 칸은 세지 않습니다.',
+            state: {
+              grid: { mark: { warning: [[1, 0], [0, 1]], success: [[0, 0]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              queue: { values: ['1,0', '0,1'] },
+              vars: { values: { steps: 1, size: 2 }, mark: { primary: ['size'] } },
+            },
+          },
+          {
+            at: 'expand',
+            text: '(1, 0)을 꺼내 (1, 1)을 넣습니다. (1, 1)은 큐 뒤에 있지만 다음 단계의 칸입니다.',
+            state: {
+              grid: { mark: { primary: [[1, 0]], warning: [[0, 1], [1, 1]], success: [[0, 0]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              queue: { values: ['0,1', '1,1'] },
+              vars: { values: { steps: 1, size: 2 } },
+            },
+          },
+          {
+            at: 'expand',
+            text: '(0, 1)을 꺼냅니다. 아래 (1, 1)은 이미 방문했고 오른쪽은 벽이라 넣을 칸이 없습니다. 2칸을 다 꺼냈습니다.',
+            state: {
+              grid: { mark: { primary: [[0, 1]], warning: [[1, 1]], success: [[0, 0], [1, 0]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              queue: { values: ['1,1'] },
+              vars: { values: { steps: 1, size: 2 } },
+            },
+          },
+          {
+            at: 'next',
+            text: '`steps` 를 2로 올립니다. 큐에 남은 (1, 1)은 두 번 움직여야 닿는 칸입니다.',
+            state: {
+              grid: { mark: { warning: [[1, 1]], success: [[0, 0], [1, 0], [0, 1]], muted: [[0, 2], [1, 2], [2, 0]] } },
+              queue: { values: ['1,1'] },
+              vars: { values: { steps: 2, size: 2 }, mark: { primary: ['steps'] } },
+            },
+          },
+          {
+            at: 'next',
+            text: '이후 단계마다 큐에는 한 칸씩만 있습니다. (1, 1), (2, 1), (2, 2)를 차례로 처리하면 `steps` 는 5가 됩니다.',
+            state: {
+              grid: {
+                mark: {
+                  warning: [[2, 3]],
+                  success: [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [2, 2]],
+                  muted: [[0, 2], [1, 2], [2, 0]],
+                },
+              },
+              queue: { values: ['2,3'] },
+              vars: { values: { steps: 5, size: 1 }, mark: { primary: ['steps'] } },
+            },
+          },
+          {
+            at: 'expand',
+            text: '(2, 3)을 꺼내 위쪽 (1, 3)을 넣습니다. `E` 를 발견했지만 `steps` 는 아직 5라서 여기서 답하지 않습니다.',
+            state: {
+              grid: {
+                mark: {
+                  primary: [[2, 3]],
+                  warning: [[1, 3]],
+                  success: [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [2, 2]],
+                  muted: [[0, 2], [1, 2], [2, 0]],
+                },
+              },
+              queue: { values: ['1,3'] },
+              vars: { values: { steps: 5, size: 1 } },
+            },
+          },
+          {
+            at: 'next',
+            text: '단계를 마치고 `steps` 를 6으로 올립니다. 이제 `steps` 가 큐에 든 (1, 3)까지의 거리와 맞습니다.',
+            state: {
+              grid: {
+                mark: {
+                  warning: [[1, 3]],
+                  success: [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [2, 2], [2, 3]],
+                  muted: [[0, 2], [1, 2], [2, 0]],
+                },
+              },
+              queue: { values: ['1,3'] },
+              vars: { values: { steps: 6, size: 1 }, mark: { primary: ['steps'] } },
+            },
+          },
+          {
+            at: 'goal',
+            text: '(1, 3)을 꺼내니 `E` 입니다. 현재 `steps` 인 **6**을 돌려줍니다. 초록 칸이 최단 경로입니다.',
+            state: {
+              grid: {
+                mark: { success: [[0, 0], [1, 0], [1, 1], [2, 1], [2, 2], [2, 3], [1, 3]], muted: [[0, 2], [1, 2], [2, 0]] },
+              },
+              queue: { values: [] },
+              vars: { values: { steps: 6, size: 1 }, mark: { success: ['steps'] } },
+            },
+          },
+        ],
+      },
     },
   ],
   pitfalls: [
